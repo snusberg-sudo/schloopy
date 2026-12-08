@@ -3,6 +3,8 @@ import { useEditor } from "../store/editorStore";
 import { setCanvasHost } from "./canvasHost";
 import { DropGhost, iconDropHandlers } from "./DropGhost";
 import { GridLayer } from "./GridLayer";
+import { SelectionOverlay } from "./SelectionOverlay";
+import { useCanvasPointer } from "./useCanvasPointer";
 import { zoomAt } from "./viewMath";
 import "./Viewport.css";
 
@@ -88,6 +90,8 @@ export function Viewport({ children }: { children?: ReactNode }) {
     };
   }, []);
 
+  const selectDown = useCanvasPointer(() => spaceRef.current);
+
   const endPan = () => {
     if (!drag.current) return;
     drag.current = null;
@@ -97,7 +101,11 @@ export function Viewport({ children }: { children?: ReactNode }) {
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     const middle = e.button === 1;
-    if (drag.current || !(middle || (e.button === 0 && spaceRef.current))) return;
+    if (drag.current) return;
+    if (!(middle || (e.button === 0 && spaceRef.current))) {
+      selectDown(e);
+      return;
+    }
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = {
@@ -149,6 +157,7 @@ export function Viewport({ children }: { children?: ReactNode }) {
         style={{ transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})` }}
       >
         {children}
+        <SelectionOverlay />
         <DropGhost />
       </div>
     </div>

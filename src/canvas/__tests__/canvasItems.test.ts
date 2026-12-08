@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { createDiagram, type Diagram } from "../../core/model";
+import { canvasItems, itemAtTarget, itemsInRect } from "../canvasItems";
+
+// Unknown icons take the default 2x2 footprint.
+const diagram: Diagram = {
+  ...createDiagram("Test"),
+  nodes: [
+    { id: "a", iconId: "x/y", tile: { x: 0, y: 0 }, intensity: 0.5, play: false },
+    { id: "b", iconId: "x/y", tile: { x: 4, y: 0 }, intensity: 0.5, play: false },
+  ],
+};
+
+describe("canvasItems", () => {
+  it("lists every node with its footprint", () => {
+    expect(canvasItems(diagram)).toEqual([
+      { id: "a", kind: "node", footprint: { tile: { x: 0, y: 0 }, size: { w: 2, h: 2 } } },
+      { id: "b", kind: "node", footprint: { tile: { x: 4, y: 0 }, size: { w: 2, h: 2 } } },
+    ]);
+  });
+});
+
+describe("itemsInRect", () => {
+  // Footprint centres on screen: a (1,1) -> (0, 64); b (5,1) -> (256, 192).
+  it("takes items whose footprint centre is inside, edges included", () => {
+    expect(itemsInRect(diagram, { left: -10, top: 0, right: 10, bottom: 100 })).toEqual(["a"]);
+    expect(itemsInRect(diagram, { left: -10, top: 0, right: 300, bottom: 200 })).toEqual(["a", "b"]);
+    expect(itemsInRect(diagram, { left: 256, top: 192, right: 400, bottom: 300 })).toEqual(["b"]);
+  });
+
+  it("ignores items the rectangle only touches the footprint of", () => {
+    // Overlaps a's diamond (top corner at 0,0) but not its centre.
+    expect(itemsInRect(diagram, { left: -5, top: -5, right: 5, bottom: 30 })).toEqual([]);
+  });
+});
+
+describe("itemAtTarget", () => {
+  it("finds the node element around a hit target", () => {
+    const host = document.createElement("div");
+    host.innerHTML = `<div data-node-id="a"><svg><polygon id="p"></polygon></svg></div><span id="s"></span>`;
+    expect(itemAtTarget(host.querySelector("polygon"))).toEqual({ id: "a", kind: "node" });
+    expect(itemAtTarget(host.querySelector("#s"))).toBeNull();
+    expect(itemAtTarget(null)).toBeNull();
+  });
+});

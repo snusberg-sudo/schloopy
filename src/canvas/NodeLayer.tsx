@@ -25,15 +25,22 @@ type NodeViewProps = {
   theme: "light" | "dark";
   stillAll: boolean;
   interactive: boolean;
+  selected: boolean;
 };
 
-const NodeView = memo(function NodeView({ node, icon, theme, stillAll, interactive }: NodeViewProps) {
+const NodeView = memo(function NodeView({ node, icon, theme, stillAll, interactive, selected }: NodeViewProps) {
   const footprint = nodeFootprint(node, ctx);
   const hit = hitDiamond(footprint);
   const box = figureBox(footprint, icon?.calibration ?? PLACEHOLDER_CALIBRATION);
   const anchor = labelAnchor(footprint);
   return (
-    <div className="node" data-node-id={node.id} data-icon-id={node.iconId} data-tile={`${node.tile.x},${node.tile.y}`}>
+    <div
+      className="node"
+      data-node-id={node.id}
+      data-icon-id={node.iconId}
+      data-tile={`${node.tile.x},${node.tile.y}`}
+      data-selected={selected ? "true" : undefined}
+    >
       <svg
         className="node__hit"
         data-hit=""
@@ -85,6 +92,8 @@ export function NodeLayer() {
   const nodes = useEditor((s) => s.history.present.nodes);
   const stillAll = useEditor((s) => s.history.present.settings.stillAll);
   const interactive = useEditor((s) => s.mode === "view");
+  const selection = useEditor((s) => s.selection);
+  const editing = !interactive;
   const theme = useResolvedTheme();
   const [iconsVersion, iconsChanged] = useReducer((n: number) => n + 1, 0);
   useEffect(() => subscribeIcons(iconsChanged), []);
@@ -110,6 +119,7 @@ export function NodeLayer() {
           theme={theme}
           stillAll={stillAll}
           interactive={interactive}
+          selected={editing && selection.includes(node.id)}
         />
       ))}
     </div>
