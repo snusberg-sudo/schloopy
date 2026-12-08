@@ -1,0 +1,66 @@
+.node-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.node {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+/* The footprint diamond: invisible, it only takes the pointer, and only inside the diamond. */
+.node__hit {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.node__hit polygon {
+  fill: transparent;
+  stroke: none;
+  pointer-events: visiblePainted;
+}
+
+.node__figure,
+.node__placeholder {
+  position: absolute;
+}
+
+/* One compositing layer per figure (PERF_POLICY.layerPerFigure); dropped for a
+   frame after a zoom settles so the layers re-rasterise at the new scale. */
+.node-layer[data-layered] .node__figure {
+  will-change: transform;
+}
+
+.node-layer[data-layered][data-reraster] .node__figure {
+  will-change: auto;
+}
+
+.node__placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--muted);
+  color: var(--muted);
+  font-family: var(--font-canvas);
+  font-size: var(--text-base);
+  font-weight: var(--weight-regular);
+  pointer-events: none;
+}
+
+.node__label {
+  position: absolute;
+  max-width: 24ch;
+  margin-top: var(--space-1);
+  transform: translateX(-50%);
+  overflow: hidden;
+  color: var(--node-label);
+  font-family: var(--font-canvas);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-ui);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

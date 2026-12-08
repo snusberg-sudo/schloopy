@@ -8,6 +8,8 @@ export interface IconOptions {
   label: string;
   onRead?: (text: string) => void;
   interactive: boolean;
+  /** Called if the figure fails to load, mount or update; the canvas then shows a placeholder. */
+  onError?: (error: unknown) => void;
 }
 
 export interface IconHandle {

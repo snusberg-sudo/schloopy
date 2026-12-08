@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "two-nodes",
+  "title": "Two nodes",
+  "nodes": [
+    {
+      "id": "router-1",
+      "iconId": "hairline/router",
+      "tile": { "x": 0, "y": 0 },
+      "label": "Edge router",
+      "intensity": 0.5,
+      "play": false
+    },
+    {
+      "id": "gone-1",
+      "iconId": "gone/x",
+      "tile": { "x": 4, "y": 0 },
+      "label": "Removed icon",
+      "intensity": 0.5,
+      "play": false
+    }
+  ],
+  "connectors": [],
+  "zones": [],
+  "texts": [],
+  "userIcons": [],
+  "settings": { "theme": "auto", "stillAll": false },
+  "view": { "panX": 400, "panY": 200, "zoom": 1 }
+}

@@ -239,3 +239,24 @@ Controller rulings, 2026-12-08:
 - **(c) Chromium softness.** About 150 ms after the last wheel or pinch event of a zoom gesture, the canvas drops `will-change` from the figure hosts and restores it on the next frame, so the layers re-raster at the new scale. This happens in every engine, with no browser sniffing.
 - **(d) Pause.** The canvas pauses figures by holding the shared figure rAF loop, as the spike does, not through `play`, because Phosphor and Slow animate without `play`. The canvas's own loops use the native `requestAnimationFrame`.
 - **(e) Idle at fit zoom.** WebKit's idle @fit rate of about 57 fps is accepted, because the bar is set on pan and zoom. `snapshotBelowZoom` stays `null`.
+- **(f) Zoom settle (Task 8), measured.** `spike/zoom-settle.ts` loads `perf-200` into the real app through `window.__schloopy`, wheel-zooms 10 notches (1× → 2.59×) over the Terrain figure, and waits for the settle. Same machine, 1440×900 at `deviceScaleFactor: 2`, headed.
+
+  WebKit, longest native frame interval (ms), 5 runs each:
+
+  | Variant | Wheel burst | Settle (last wheel +100…+700 ms) | After (+700…+1000 ms) |
+  | --- | --- | --- | --- |
+  | refresh (drop `will-change` one frame, restore) | 14–16 | **55–56** | 11 |
+  | refresh neutralised | 15–17 | 11–12 | 11 |
+
+  Sharpness of a 778×622 crop of the figure at 2.59× (mean absolute Laplacian of luminance; higher is sharper):
+
+  | Variant | Chromium | WebKit |
+  | --- | --- | --- |
+  | no layer hint at all (reference) | 3.784 | 3.877 |
+  | `will-change: transform` + refresh | 2.790 | 3.877 |
+  | `will-change: transform`, no refresh | 2.790 | 3.877 |
+  | `transform: translateZ(0)` instead | 2.790 | 3.877 |
+
+  Chromium, dropping the hint by hand after the settle for 0, 16, 50, 100, 250 or 1000 ms and then restoring it: 2.790 every time, also 1 s later. Never restoring it: 3.784.
+
+  **Decision:** the drop/restore is kept as ruled in (c), because WebKit's settle frame (55 ms) is under the 100 ms limit set for Task 8. **But it does not do its job.** Chromium is soft whenever a figure host is composited under the scaled world, however long the hint is dropped. The cause is not a stale raster, so no refresh can fix it. WebKit is sharp in every variant, so there it only costs one 55 ms frame per zoom. This needs a controller decision. Options: (1) remove the refresh and accept softer figures in Chromium while zoomed in; (2) make `layerPerFigure` decide per engine through a feature test, with no user-agent sniffing (Chromium measured 100 fps without the hint in Task 6); (3) remove the hint while zoom ≥ some level in every engine, and re-measure WebKit.

@@ -20,9 +20,9 @@ function loadPackage(): Promise<HairlineModule> {
   return modulePromise;
 }
 
-/** The package knows nothing of `interactive`; the canvas handles pointer-events. */
+/** The package knows nothing of `interactive` (the canvas handles pointer-events) or `onError`. */
 function toPackageOptions(opts: Partial<IconOptions>): HairlineOptions {
-  const { interactive: _interactive, ...rest } = opts;
+  const { interactive: _interactive, onError: _onError, ...rest } = opts;
   return rest;
 }
 
@@ -46,28 +46,50 @@ export function hairlinePackageIcon(meta: {
       let destroyed = false;
       let pending: Partial<IconOptions> | undefined;
 
+      /** Logs the failure, drops the figure and tells the owner once. */
+      const fail = (message: string, error: unknown) => {
+        console.error(message, error);
+        try {
+          figure?.destroy();
+        } catch {
+          // Already broken; nothing more to clean up.
+        }
+        figure = undefined;
+        destroyed = true;
+        pending = undefined;
+        opts.onError?.(error);
+      };
+
       loadPackage().then(
         (mod) => {
           if (destroyed) return;
-          const fn = (mod as unknown as Record<string, FigureFn | undefined>)[meta.fn];
-          if (typeof fn !== "function") {
-            console.error(`@lucasmarkes/hairline has no figure "${meta.fn}"`);
-            return;
+          try {
+            const fn = (mod as unknown as Record<string, FigureFn | undefined>)[meta.fn];
+            if (typeof fn !== "function") throw new Error(`@lucasmarkes/hairline has no figure "${meta.fn}"`);
+            figure = fn(host, toPackageOptions(opts));
+            if (pending) figure.update(toPackageOptions(pending));
+            pending = undefined;
+          } catch (error: unknown) {
+            fail(`Hairline figure "${meta.fn}" failed to mount`, error);
           }
-          figure = fn(host, toPackageOptions(opts));
-          if (pending) figure.update(toPackageOptions(pending));
-          pending = undefined;
         },
         (error: unknown) => {
-          console.error("Could not load @lucasmarkes/hairline", error);
+          if (!destroyed) fail("Could not load @lucasmarkes/hairline", error);
         },
       );
 
       return {
         update(next) {
           if (destroyed) return;
-          if (figure) figure.update(toPackageOptions(next));
-          else pending = { ...pending, ...next };
+          if (!figure) {
+            pending = { ...pending, ...next };
+            return;
+          }
+          try {
+            figure.update(toPackageOptions(next));
+          } catch (error: unknown) {
+            fail(`Hairline figure "${meta.fn}" failed to update`, error);
+          }
         },
         destroy() {
           if (destroyed) return;

@@ -1,11 +1,17 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { figure, router } = vi.hoisted(() => {
+const { figure, router, broken } = vi.hoisted(() => {
   const figure = { update: vi.fn(), destroy: vi.fn() };
-  return { figure, router: vi.fn((_el: HTMLElement, _opts?: unknown) => figure) };
+  return {
+    figure,
+    router: vi.fn((_el: HTMLElement, _opts?: unknown) => figure),
+    broken: vi.fn((_el: HTMLElement, _opts?: unknown): typeof figure => {
+      throw new Error("figure blew up");
+    }),
+  };
 });
 
-vi.mock("@lucasmarkes/hairline", () => ({ router }));
+vi.mock("@lucasmarkes/hairline", () => ({ router, broken }));
 
 import { hairlinePackageIcon } from "../adapters/hairlinePackage";
 import { PACKAGE_ICONS } from "../packageManifest";
@@ -94,6 +100,65 @@ describe("hairlinePackageIcon", () => {
     handle.update({ play: true });
     expect(figure.destroy).toHaveBeenCalledTimes(1);
     expect(figure.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("hairlinePackageIcon failures", () => {
+  const onError = vi.fn();
+  let consoleError: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    onError.mockClear();
+    consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    consoleError.mockRestore();
+  });
+
+  it("reports a figure function that throws on mount through onError, without an unhandled rejection", async () => {
+    const bad = hairlinePackageIcon({ fn: "broken", name: "Broken", tags: [] });
+    const handle = bad.mount(document.createElement("div"), { ...opts, onError });
+    await flush();
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError.mock.calls[0]?.[0]).toBeInstanceOf(Error);
+    expect(consoleError).toHaveBeenCalled();
+    // The handle stays safe to use.
+    handle.update({ play: true });
+    handle.destroy();
+  });
+
+  it("does not pass onError to the package", async () => {
+    icon.mount(document.createElement("div"), { ...opts, onError });
+    await flush();
+    expect(Object.keys(router.mock.calls[0]?.[1] as object)).not.toContain("onError");
+  });
+
+  it("reports an unknown figure name through onError", async () => {
+    const missing = hairlinePackageIcon({ fn: "nope", name: "Nope", tags: [] });
+    missing.mount(document.createElement("div"), { ...opts, onError });
+    await flush();
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports a queued update that throws through onError", async () => {
+    figure.update.mockImplementationOnce(() => {
+      throw new Error("update blew up");
+    });
+    const handle = icon.mount(document.createElement("div"), { ...opts, onError });
+    handle.update({ play: true });
+    await flush();
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports an update that throws after the load through onError", async () => {
+    const handle = icon.mount(document.createElement("div"), { ...opts, onError });
+    await flush();
+    figure.update.mockImplementationOnce(() => {
+      throw new Error("update blew up");
+    });
+    expect(() => handle.update({ intensity: 0.2 })).not.toThrow();
+    expect(onError).toHaveBeenCalledTimes(1);
   });
 });
 
