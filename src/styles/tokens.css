@@ -1,0 +1,170 @@
+/*
+ * Schloopy design tokens. See docs/design/ui-direction.md.
+ * Three layers: primitive -> semantic -> component.
+ * Components use semantic or component tokens only, never raw hex.
+ */
+
+/* Primitive */
+:root {
+  --gray-0: #ffffff;
+  --gray-50: #f6f6f8;
+  --gray-200: #e0e0e4;
+  --gray-300: #c3c3c9;
+  --gray-400: #a4a4ac;
+  --gray-600: #6f6f78;
+  --gray-900: #232327;
+  --pencil-600: #2c86b8;
+  --red-600: #c2412d;
+
+  --night-0: #08090a;
+  --night-100: #141518;
+  --night-200: #29292d;
+  --night-300: #3e3e44;
+  --night-400: #5b5d64;
+  --night-600: #8a8c95;
+  --night-900: #d0d6e0;
+  --pencil-300: #6cc3ea;
+  --red-300: #f07a62;
+}
+
+/* Semantic: light (also the default before the theme is applied) */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --ground: var(--gray-0);
+  --surface-sunken: var(--gray-50);
+  --ink: var(--gray-900);
+  --muted: var(--gray-600);
+  --line: var(--gray-200);
+  --line-strong: var(--gray-300);
+  --accent: var(--pencil-600);
+  --danger: var(--red-600);
+  --focus-ring: var(--ink);
+
+  --hairline-plate: var(--ground);
+  --hairline-hi: var(--ink);
+  --hairline-edge: var(--gray-400);
+  --hairline-mid: var(--gray-300);
+  --hairline-lo: var(--gray-200);
+}
+
+/* Semantic: dark */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --ground: var(--night-0);
+  --surface-sunken: var(--night-100);
+  --ink: var(--night-900);
+  --muted: var(--night-600);
+  --line: var(--night-200);
+  --line-strong: var(--night-300);
+  --accent: var(--pencil-300);
+  --danger: var(--red-300);
+  --focus-ring: var(--ink);
+
+  --hairline-plate: var(--ground);
+  --hairline-hi: var(--ink);
+  --hairline-edge: var(--night-400);
+  --hairline-mid: var(--night-300);
+  --hairline-lo: var(--night-200);
+}
+
+/* Component and scale (theme independent; they reference semantic tokens) */
+:root {
+  --grid-line: var(--line);
+
+  --connector-stroke: var(--ink);
+  --connector-width: 1.5px;
+
+  --selection-stroke: var(--accent);
+  --selection-width: 1.5px;
+  --ghost-ok: var(--accent);
+  --ghost-bad: var(--danger);
+  --ghost-fill-opacity: 10%;
+
+  --zone-outline: var(--muted);
+  --zone-fill-neutral: color-mix(in srgb, var(--ink) 4%, var(--ground));
+  --zone-fill-accent: color-mix(in srgb, var(--accent) 7%, var(--ground));
+
+  --node-label: var(--ink);
+
+  --panel-bg: var(--ground);
+  --panel-border: 1px solid var(--line);
+  --panel-radius: 12px;
+  --panel-width-left: 248px;
+  --panel-width-right: 272px;
+
+  --control-radius: 6px;
+  --control-height: 32px;
+
+  --shadow-pop: 0 8px 24px color-mix(in srgb, var(--ink) 12%, transparent);
+
+  /* Space, 4px base */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+
+  /* Type */
+  --font-ui: "IBM Plex Sans", system-ui, sans-serif;
+  --font-canvas: "IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-base: 13px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --leading-ui: 1.45;
+  --weight-regular: 400;
+  --weight-medium: 500;
+
+  /* Canvas text label sizes (canvas px) */
+  --label-s: 13;
+  --label-m: 16;
+  --label-l: 22;
+
+  /* Motion */
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-fast: 120ms;
+  --dur-panel: 180ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-panel: 0ms;
+  }
+}
+
+/* Base */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: var(--text-base);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 1.5px solid var(--focus-ring);
+  outline-offset: 2px;
+}
