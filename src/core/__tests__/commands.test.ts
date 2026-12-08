@@ -30,7 +30,7 @@ const ctx: CommandCtx = {
 };
 
 function node(id: string, x: number, y: number, iconId = "small"): DiagramNode {
-  return { id, iconId, tile: { x, y }, intensity: 1, play: true };
+  return { id, iconId, tile: { x, y }, intensity: 0.5, play: false };
 }
 
 function fixture(partial: Partial<Diagram> = {}): Diagram {
@@ -45,6 +45,11 @@ describe("addNode", () => {
     expect(r!.diagram.nodes).toHaveLength(1);
     expect(r!.diagram.nodes[0]).toMatchObject({ id: r!.id, tile: { x: 3, y: 4 }, label: "db" });
     expect(d.nodes).toHaveLength(0);
+  });
+
+  it("creates nodes with intensity 0.5 and play off", () => {
+    const r = addNode(fixture(), ctx, { iconId: "small", tile: { x: 0, y: 0 } });
+    expect(r!.diagram.nodes[0]).toMatchObject({ intensity: 0.5, play: false });
   });
 
   it("returns null on an occupied footprint", () => {
@@ -234,7 +239,7 @@ describe("updateItem", () => {
   it("returns the same reference for an unknown id or an unchanged patch", () => {
     const d = fixture({ nodes: [node("a", 0, 0)] });
     expect(updateItem(d, "nope", { label: "x" })).toBe(d);
-    expect(updateItem(d, "a", { intensity: 1 })).toBe(d);
+    expect(updateItem(d, "a", { intensity: 0.5 })).toBe(d);
   });
 });
 

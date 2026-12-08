@@ -38,8 +38,8 @@ export function addNode(
     id: newId(),
     iconId: input.iconId,
     tile: input.tile,
-    intensity: 1,
-    play: true,
+    intensity: 0.5,
+    play: false,
     ...(input.label !== undefined ? { label: input.label } : {}),
   };
   return { diagram: { ...d, nodes: [...d.nodes, node] }, id: node.id };
