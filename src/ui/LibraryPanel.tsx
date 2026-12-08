@@ -3,8 +3,9 @@ import { ICON_DRAG_TYPE, useIconDrag } from "../canvas/iconDrag";
 import { placeIconNearCentre } from "../canvas/placeIcon";
 import { searchIcons, subscribeIcons } from "../icons/registry";
 import type { IconDefinition } from "../icons/types";
-import { useResolvedTheme } from "../useResolvedTheme";
+import { useEditor } from "../store/editorStore";
 import { IconThumb } from "./IconThumb";
+import { useResolvedTheme } from "./useResolvedTheme";
 import "./LibraryPanel.css";
 
 const SECTIONS: { pack: IconDefinition["pack"]; title: string }[] = [
@@ -52,6 +53,7 @@ export function LibraryPanel() {
   const [iconsVersion, iconsChanged] = useReducer((n: number) => n + 1, 0);
   useEffect(() => subscribeIcons(iconsChanged), []);
   const theme = useResolvedTheme();
+  const hidden = useEditor((s) => s.mode === "view");
 
   // iconsVersion is a dependency because the results come from the registry.
   const results = useMemo(() => searchIcons(query), [query, iconsVersion]);
@@ -61,7 +63,13 @@ export function LibraryPanel() {
   const trimmed = query.trim();
 
   return (
-    <aside className="library-panel" aria-label="Icon library">
+    <aside
+      className="library-panel"
+      aria-label="Icon library"
+      data-hidden={hidden ? "true" : undefined}
+      aria-hidden={hidden || undefined}
+      inert={hidden || undefined}
+    >
       <input
         className="library-panel__search"
         type="text"

@@ -65,6 +65,23 @@
   pointer-events: none;
 }
 
+/* Keyboard-only focus target at a connector's midpoint; mouse clicks use .connector__hit. */
+.connector__focus-target {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: var(--selection-width) solid var(--selection-stroke);
+  border-radius: 50%;
+  background: var(--ground);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.connector__focus-target:focus-visible {
+  opacity: 1;
+}
+
 .connect-preview path {
   stroke: var(--selection-stroke);
   stroke-width: var(--selection-width);

@@ -1,0 +1,50 @@
+/* Bottom-right floating zoom pill; tabular-nums keeps the percentage width steady. */
+.zoom-control {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-3);
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-1);
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: var(--panel-radius);
+}
+
+.zoom-control__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--control-height);
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: var(--control-radius);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.zoom-control__step {
+  width: var(--control-height);
+  padding: 0;
+  font-size: var(--text-md);
+}
+
+.zoom-control__pct {
+  min-width: 52px;
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.zoom-control__btn:hover:not(:disabled) {
+  background: var(--surface-sunken);
+}
+
+.zoom-control__btn:disabled {
+  color: var(--muted);
+  cursor: default;
+}

@@ -1,9 +1,16 @@
-import { useEffect, useMemo, useReducer, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import { moveWaypoint, removeWaypoint } from "../core/commands";
 import { worldToScreen, type Tile } from "../core/geometry";
-import type { Connector } from "../core/model";
+import type { Connector, Diagram } from "../core/model";
 import { routeMidpoint, routeToPathD } from "../core/routing";
-import { subscribeIcons } from "../icons/registry";
+import { getIcon, subscribeIcons } from "../icons/registry";
 import { useEditor } from "../store/editorStore";
 import "../styles/flow.css";
 import { connectorRoute, nodeCentre, startWaypointDrag, useConnectorGesture } from "./connectorTool";
@@ -17,6 +24,34 @@ const HANDLE_PX = 14;
 const ARROW = "url(#connector-arrow)";
 
 type Drawn = { connector: Connector; route: Tile[]; d: string };
+
+/** Accessible name for a connector's keyboard focus target. */
+function connectorAccessibleName(diagram: Diagram, c: Connector, index: number): string {
+  if (c.label) return `Connector ${c.label}`;
+  const nodeName = (id: string): string | null => {
+    const n = diagram.nodes.find((x) => x.id === id);
+    if (!n) return null;
+    return n.label || getIcon(n.iconId)?.name || n.iconId;
+  };
+  const from = nodeName(c.from.nodeId);
+  const to = nodeName(c.to.nodeId);
+  if (from && to) return `Connector from ${from} to ${to}`;
+  return `Connector ${index + 1}`;
+}
+
+/** Keyboard on a connector's focus target: Enter/Space selects; Shift toggles additive selection. */
+function onConnectorFocusKey(e: ReactKeyboardEvent<HTMLButtonElement>, connectorId: string): void {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  e.preventDefault();
+  e.stopPropagation();
+  const { selection, select } = useEditor.getState();
+  if (e.shiftKey) {
+    if (selection.includes(connectorId)) select(selection.filter((id) => id !== connectorId));
+    else select([connectorId], true);
+  } else {
+    select([connectorId]);
+  }
+}
 
 /** Each connector with its world route and path; waypoints are overridden while one is being dragged. */
 function useDrawn(): Drawn[] {
@@ -41,10 +76,12 @@ function useDrawn(): Drawn[] {
 
 /**
  * Every connector, below the nodes: a halo when selected, the visible path (with its arrowhead and
- * flow class), a wide invisible path that takes the pointer in edit mode, and the label.
+ * flow class), a wide invisible path that takes the pointer in edit mode, a keyboard focus target
+ * in edit mode, and the label.
  */
 export function ConnectorLayer() {
   const drawn = useDrawn();
+  const diagram = useEditor((s) => s.history.present);
   const mode = useEditor((s) => s.mode);
   const selection = useEditor((s) => s.selection);
   const zoom = useEditor((s) => s.view.zoom);
@@ -86,12 +123,26 @@ export function ConnectorLayer() {
           );
         })}
       </svg>
-      {drawn.map(({ connector: c, route }) => {
-        if (!c.label) return null;
+      {drawn.map(({ connector: c, route }, idx) => {
         const at = worldToScreen(routeMidpoint(route));
         return (
-          <div key={c.id} className="connector__label" title={c.label} style={{ left: at.sx, top: at.sy }}>
-            {c.label}
+          <div key={c.id}>
+            {editing && (
+              <button
+                type="button"
+                className="connector__focus-target"
+                data-connector-focus={c.id}
+                aria-label={connectorAccessibleName(diagram, c, idx)}
+                aria-pressed={selection.includes(c.id)}
+                style={{ left: at.sx, top: at.sy, transform: `translate(-50%, -50%) scale(${1 / zoom})` }}
+                onKeyDown={(e) => onConnectorFocusKey(e, c.id)}
+              />
+            )}
+            {c.label ? (
+              <div className="connector__label" title={c.label} style={{ left: at.sx, top: at.sy }}>
+                {c.label}
+              </div>
+            ) : null}
           </div>
         );
       })}
@@ -99,12 +150,25 @@ export function ConnectorLayer() {
   );
 }
 
+type PendingFocus = { kind: "waypoint"; connectorId: string; index: number } | { kind: "connector"; connectorId: string };
+
 /** Keyboard on a focused waypoint handle: Delete/Backspace removes it, arrows move it a tile. Nothing else sees these keys. */
-function onHandleKey(e: ReactKeyboardEvent<HTMLButtonElement>, connector: Connector, index: number): void {
+function onHandleKey(
+  e: ReactKeyboardEvent<HTMLButtonElement>,
+  connector: Connector,
+  index: number,
+  queueFocus: (target: PendingFocus) => void,
+): void {
   const { dispatch } = useEditor.getState();
   if (e.key === "Delete" || e.key === "Backspace") {
     e.preventDefault();
     e.stopPropagation();
+    const remaining = connector.waypoints.length - 1;
+    if (remaining > 0) {
+      queueFocus({ kind: "waypoint", connectorId: connector.id, index: Math.min(index, remaining - 1) });
+    } else {
+      queueFocus({ kind: "connector", connectorId: connector.id });
+    }
     dispatch((d) => removeWaypoint(d, connector.id, index));
   } else if (e.key in ARROW_DELTAS && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
     e.preventDefault();
@@ -126,6 +190,32 @@ export function ConnectorMarks() {
   const zoom = useEditor((s) => s.view.zoom);
   const connect = useConnectorGesture((s) => s.connect);
   const drag = useConnectorGesture((s) => s.waypoint);
+  const pendingFocus = useRef<PendingFocus | null>(null);
+
+  useLayoutEffect(() => {
+    const target = pendingFocus.current;
+    if (!target) return;
+    pendingFocus.current = null;
+    if (target.kind === "waypoint") {
+      const el = document.querySelector<HTMLElement>(
+        `[data-waypoint-connector="${CSS.escape(target.connectorId)}"][data-waypoint-index="${target.index}"]`,
+      );
+      if (el) {
+        el.focus();
+        return;
+      }
+    }
+    const connectorEl = document.querySelector<HTMLElement>(
+      `[data-connector-focus="${CSS.escape(target.connectorId)}"]`,
+    );
+    if (connectorEl) {
+      connectorEl.focus();
+      return;
+    }
+    const canvasEl = document.querySelector<HTMLElement>("[data-testid='canvas']");
+    canvasEl?.focus();
+  }, [diagram.connectors, selection, mode]);
+
   if (mode !== "edit") return null;
 
   let preview: string | null = null;
@@ -137,6 +227,10 @@ export function ConnectorMarks() {
     if (route) preview = routeToPathD(route);
     else if (origin) preview = `M ${origin.sx} ${origin.sy} L ${connect.pointer.sx} ${connect.pointer.sy}`;
   }
+
+  const queueFocus = (target: PendingFocus) => {
+    pendingFocus.current = target;
+  };
 
   const handles = diagram.connectors
     .filter((c) => selection.includes(c.id))
@@ -151,6 +245,8 @@ export function ConnectorMarks() {
             className="waypoint-handle"
             tabIndex={0}
             data-testid="waypoint-handle"
+            data-waypoint-connector={c.id}
+            data-waypoint-index={index}
             aria-label={`Waypoint ${index + 1}`}
             style={{
               left: at.sx,
@@ -160,7 +256,7 @@ export function ConnectorMarks() {
               transform: `translate(-50%, -50%) scale(${1 / zoom})`,
             }}
             onPointerDown={(e) => startWaypointDrag(e, c.id, index)}
-            onKeyDown={(e) => onHandleKey(e, c, index)}
+            onKeyDown={(e) => onHandleKey(e, c, index, queueFocus)}
           />
         );
       }),

@@ -270,4 +270,24 @@ describe("useShortcuts", () => {
     press("d", { metaKey: true, repeat: true });
     expect(nodes()).toHaveLength(1);
   });
+
+  it("lets range sliders own arrow keys while still allowing Cmd/Ctrl+Z undo", () => {
+    const range = document.createElement("input");
+    range.type = "range";
+    document.body.append(range);
+    range.focus();
+    try {
+      expect(press("ArrowRight", {}, range).defaultPrevented).toBe(false);
+      expect(tileOf(id)).toEqual({ x: 3, y: 3 });
+
+      // Undo works even while the range slider retains focus.
+      press("ArrowRight"); // move node from body so there is a history entry
+      expect(tileOf(id)).toEqual({ x: 4, y: 3 });
+      range.focus();
+      expect(press("z", { metaKey: true }, range).defaultPrevented).toBe(true);
+      expect(tileOf(id)).toEqual({ x: 3, y: 3 });
+    } finally {
+      range.remove();
+    }
+  });
 });

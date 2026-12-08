@@ -1,0 +1,205 @@
+/* Floating top toolbar, inset 12px from edges; shrinks to title, mode and theme in View mode. */
+.toolbar {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  right: var(--space-3);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  height: var(--toolbar-height);
+  padding: 0 var(--space-2);
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: var(--panel-radius);
+}
+
+.toolbar[data-mode="view"] {
+  right: auto;
+  max-width: calc(100% - var(--space-3) * 2);
+}
+
+.toolbar__group,
+.toolbar__cluster {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.toolbar__divider {
+  width: 1px;
+  height: 20px;
+  margin: 0 var(--space-1);
+  background: var(--line);
+}
+
+.toolbar__title-input {
+  width: 180px;
+  min-width: 112px;
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--control-radius);
+  font: inherit;
+  font-weight: var(--weight-medium);
+}
+
+.toolbar__title-input:hover {
+  background: var(--surface-sunken);
+}
+
+.toolbar__title-input:focus {
+  background: var(--surface-sunken);
+  border-color: var(--ink);
+}
+
+.toolbar__title-text {
+  max-width: 240px;
+  padding: 0 var(--space-2);
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.toolbar__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  height: var(--control-height);
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: var(--control-radius);
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.toolbar__icon-btn {
+  width: var(--control-height);
+  padding: 0;
+}
+
+.toolbar__text-btn {
+  padding: 0 var(--space-2);
+}
+
+.toolbar__btn:hover:not(:disabled) {
+  background: var(--surface-sunken);
+}
+
+.toolbar__btn[aria-pressed="true"] {
+  color: var(--ground);
+  background: var(--ink);
+}
+
+.toolbar__btn[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--ink);
+}
+
+.toolbar__btn:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.toolbar__icon {
+  flex: none;
+}
+
+.toolbar__segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+}
+
+.toolbar__seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(var(--control-height) - 4px);
+  padding: 0 var(--space-2);
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--control-radius) - 2px);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.toolbar__seg-btn:hover {
+  background: var(--line);
+}
+
+.toolbar__seg-btn[aria-pressed="true"] {
+  color: var(--ground);
+  background: var(--ink);
+}
+
+/* Menus: only floating popups get --shadow-pop. */
+.toolbar__menu-wrap {
+  position: relative;
+}
+
+.toolbar__menu {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  min-width: 156px;
+  padding: var(--space-1);
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--shadow-pop);
+}
+
+.toolbar__menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: var(--control-radius);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.toolbar__menu-item:hover:not(:disabled) {
+  background: var(--surface-sunken);
+}
+
+.toolbar__menu-item:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.toolbar__menu-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+}

@@ -1,8 +1,8 @@
 /* Floating left panel, inset from the window edges; the canvas stays full-bleed beneath it.
-   It starts below the 48px toolbar row (inset + toolbar + inset). */
+   It starts below the toolbar row (inset + toolbar + inset) and slides out in View mode. */
 .library-panel {
   position: absolute;
-  top: calc(var(--space-3) * 2 + 48px);
+  top: calc(var(--space-3) * 2 + var(--toolbar-height));
   bottom: var(--space-3);
   left: var(--space-3);
   z-index: 1;
@@ -14,6 +14,21 @@
   background: var(--panel-bg);
   border: var(--panel-border);
   border-radius: var(--panel-radius);
+  transition:
+    transform var(--dur-panel) var(--ease),
+    opacity var(--dur-panel) var(--ease),
+    visibility 0s linear 0s;
+}
+
+.library-panel[data-hidden="true"] {
+  transform: translateX(calc(-100% - var(--space-3) * 2));
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    transform var(--dur-panel) var(--ease),
+    opacity var(--dur-panel) var(--ease),
+    visibility 0s linear var(--dur-panel);
 }
 
 .library-panel__search {

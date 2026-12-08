@@ -396,4 +396,58 @@ describe("waypoint handles", () => {
     fireEvent.keyDown(screen.getByRole("button", { name: "Waypoint 1" }), { key: "ArrowUp" });
     expect(connectors()[0].waypoints[0]).toEqual({ x: 3, y: 2 });
   });
+
+  it("deleting a waypoint moves focus to the neighbouring handle, and to the connector focus target when none remain", () => {
+    render(<Host />);
+    act(() => editor().select(["k0"]));
+
+    // Delete the last waypoint (Waypoint 2): focus moves to Waypoint 1 (previous index).
+    const second = screen.getByRole("button", { name: "Waypoint 2" });
+    second.focus();
+    fireEvent.keyDown(second, { key: "Delete" });
+    const remaining = screen.getByRole("button", { name: "Waypoint 1" });
+    expect(document.activeElement).toBe(remaining);
+
+    // Pressing Delete again on document.activeElement removes the remaining waypoint, not the connector.
+    fireEvent.keyDown(document.activeElement!, { key: "Delete" });
+    expect(connectors()).toHaveLength(1);
+    expect(connectors()[0].waypoints).toEqual([]);
+    const connectorTarget = document.querySelector<HTMLElement>("[data-connector-focus='k0']");
+    expect(connectorTarget).not.toBeNull();
+    expect(document.activeElement).toBe(connectorTarget);
+  });
+});
+
+describe("keyboard connector selection", () => {
+  beforeEach(() => {
+    act(() => editor().setTool("select"));
+    load([{ label: "HTTPS" }]);
+  });
+
+  it("exposes a keyboard-reachable focus target in edit mode that selects on Enter/Space and toggles on Shift", () => {
+    render(<Host />);
+    const target = screen.getByRole("button", { name: /Connector.*HTTPS/i });
+    expect(target.getAttribute("data-connector-focus")).toBe("k0");
+
+    target.focus();
+    fireEvent.keyDown(target, { key: "Enter" });
+    expect(editor().selection).toEqual(["k0"]);
+
+    // Shift+Space toggles it off from selection.
+    fireEvent.keyDown(target, { key: " ", shiftKey: true });
+    expect(editor().selection).toEqual([]);
+
+    // Shift+Enter adds it to an existing node selection.
+    act(() => editor().select(["a"]));
+    fireEvent.keyDown(target, { key: "Enter", shiftKey: true });
+    expect(editor().selection).toEqual(["a", "k0"]);
+
+    // Space selects only the connector.
+    fireEvent.keyDown(target, { key: " " });
+    expect(editor().selection).toEqual(["k0"]);
+
+    // Not rendered in view mode.
+    act(() => editor().setMode("view"));
+    expect(screen.queryByRole("button", { name: /Connector.*HTTPS/i })).toBeNull();
+  });
 });

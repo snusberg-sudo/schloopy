@@ -1,0 +1,70 @@
+/* View-mode node popover: uses --shadow-pop (popovers are among the few elements with shadow). */
+.node-popover {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--shadow-pop);
+}
+
+.node-popover__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.node-popover__title {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-ui);
+  word-break: break-word;
+}
+
+.node-popover__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--control-height);
+  height: var(--control-height);
+  margin: calc(var(--space-1) * -1) calc(var(--space-1) * -1) 0 0;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--control-radius);
+  font: inherit;
+  font-size: var(--text-lg);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.node-popover__close:hover {
+  color: var(--ink);
+  background: var(--surface-sunken);
+}
+
+.node-popover__description {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-base);
+  line-height: var(--leading-ui);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.node-popover__readout {
+  margin: 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-ui);
+}

@@ -57,15 +57,19 @@ function LiveFigure({
   icon,
   box,
   options,
+  onRead,
   onFail,
 }: {
   icon: IconDefinition;
   box: Box;
   options: FigureOptions;
+  onRead?: (text: string) => void;
   onFail: () => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const handle = useRef<IconHandle | null>(null);
+  const onReadRef = useRef(onRead);
+  onReadRef.current = onRead;
   /** The options the figure has now. */
   const sent = useRef<FigureOptions>(options);
 
@@ -77,7 +81,11 @@ function LiveFigure({
     if (!host) return;
     let h: IconHandle;
     try {
-      h = icon.mount(host, { ...options, onError: onFail });
+      h = icon.mount(host, {
+        ...options,
+        onRead: (text) => onReadRef.current?.(text),
+        onError: onFail,
+      });
     } catch (error: unknown) {
       console.error(`Icon "${icon.id}" failed to mount`, error);
       onFail();
@@ -120,8 +128,27 @@ function LiveFigure({
  * One node's live figure. Mounts the icon into its host once and pushes option
  * changes through the handle; if the figure fails, shows the placeholder instead.
  */
-export function NodeFigure({ icon, box, options }: { icon: IconDefinition; box: Box; options: FigureOptions }) {
+export function NodeFigure({
+  icon,
+  box,
+  options,
+  onRead,
+}: {
+  icon: IconDefinition;
+  box: Box;
+  options: FigureOptions;
+  onRead?: (text: string) => void;
+}) {
   const [failed, setFailed] = useState<IconDefinition | null>(null);
   if (failed === icon) return <FigurePlaceholder iconId={icon.id} box={box} />;
-  return <LiveFigure key={icon.id} icon={icon} box={box} options={options} onFail={() => setFailed(icon)} />;
+  return (
+    <LiveFigure
+      key={icon.id}
+      icon={icon}
+      box={box}
+      options={options}
+      onRead={onRead}
+      onFail={() => setFailed(icon)}
+    />
+  );
 }

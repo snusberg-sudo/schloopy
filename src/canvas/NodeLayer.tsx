@@ -1,14 +1,15 @@
-import { memo, useEffect, useMemo, useReducer } from "react";
+import { memo, useCallback, useEffect, useMemo, useReducer } from "react";
 import { nodeFootprint, type CommandCtx } from "../core/commands";
 import { compareDepth } from "../core/geometry";
 import type { DiagramNode } from "../core/model";
 import { footprintOf, getIcon, subscribeIcons } from "../icons/registry";
 import type { IconDefinition } from "../icons/types";
 import { useEditor } from "../store/editorStore";
-import { useResolvedTheme } from "../useResolvedTheme";
+import { useResolvedTheme } from "../ui/useResolvedTheme";
 import { setFiguresHeld } from "./figureClock";
 import { FigurePlaceholder, NodeFigure } from "./NodeFigure";
 import { figureBox, hitDiamond, labelAnchor } from "./nodePlacement";
+import { useFigureReadouts, useIntensityPreview, useNodePopover } from "./nodeRuntime";
 import { PERF_POLICY } from "./perfPolicy";
 import "./NodeLayer.css";
 
@@ -26,13 +27,26 @@ type NodeViewProps = {
   stillAll: boolean;
   interactive: boolean;
   selected: boolean;
+  intensityOverride?: number;
 };
 
-const NodeView = memo(function NodeView({ node, icon, theme, stillAll, interactive, selected }: NodeViewProps) {
+const NodeView = memo(function NodeView({
+  node,
+  icon,
+  theme,
+  stillAll,
+  interactive,
+  selected,
+  intensityOverride,
+}: NodeViewProps) {
   const footprint = nodeFootprint(node, ctx);
   const hit = hitDiamond(footprint);
   const box = figureBox(footprint, icon?.calibration ?? PLACEHOLDER_CALIBRATION);
   const anchor = labelAnchor(footprint);
+  const onRead = useCallback((text: string) => useFigureReadouts.getState().setReadout(node.id, text), [node.id]);
+
+  useEffect(() => () => useFigureReadouts.getState().clearReadout(node.id), [node.id]);
+
   return (
     <div
       className="node"
@@ -40,6 +54,14 @@ const NodeView = memo(function NodeView({ node, icon, theme, stillAll, interacti
       data-icon-id={node.iconId}
       data-tile={`${node.tile.x},${node.tile.y}`}
       data-selected={selected ? "true" : undefined}
+      onClick={interactive ? () => useNodePopover.getState().open(node.id) : undefined}
+      onKeyDown={
+        interactive
+          ? (e) => {
+              if (e.key === "Enter") useNodePopover.getState().open(node.id);
+            }
+          : undefined
+      }
     >
       <svg
         className="node__hit"
@@ -54,8 +76,9 @@ const NodeView = memo(function NodeView({ node, icon, theme, stillAll, interacti
         <NodeFigure
           icon={icon}
           box={box}
+          onRead={onRead}
           options={{
-            intensity: node.intensity,
+            intensity: intensityOverride ?? node.intensity,
             play: node.play && !stillAll,
             theme,
             label: node.label || icon.name,
@@ -93,6 +116,7 @@ export function NodeLayer() {
   const stillAll = useEditor((s) => s.history.present.settings.stillAll);
   const interactive = useEditor((s) => s.mode === "view");
   const selection = useEditor((s) => s.selection);
+  const intensityPreview = useIntensityPreview((s) => s.preview);
   const editing = !interactive;
   const theme = useResolvedTheme();
   const [iconsVersion, iconsChanged] = useReducer((n: number) => n + 1, 0);
@@ -120,6 +144,7 @@ export function NodeLayer() {
           stillAll={stillAll}
           interactive={interactive}
           selected={editing && selection.includes(node.id)}
+          intensityOverride={intensityPreview?.nodeId === node.id ? intensityPreview.intensity : undefined}
         />
       ))}
     </div>

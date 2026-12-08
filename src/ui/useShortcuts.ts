@@ -61,7 +61,12 @@ export function useShortcuts(): void {
         if (s.interacting || s.selection.length === 0) return;
         s.dispatch((d) => deleteItems(d, s.selection));
         s.clearSelection();
-      } else if (e.key in ARROW_DELTAS && !e.shiftKey && s.selection.length > 0) {
+      } else if (
+        e.key in ARROW_DELTAS &&
+        !e.shiftKey &&
+        s.selection.length > 0 &&
+        !(e.target instanceof HTMLInputElement && e.target.type === "range")
+      ) {
         handled();
         if (s.interacting) return;
         const delta = ARROW_DELTAS[e.key];
