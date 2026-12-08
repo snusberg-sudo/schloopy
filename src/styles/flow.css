@@ -1,0 +1,34 @@
+/* Connector flow: dashes travel along the path, source to target for .flow-forward and back for .flow-backward.
+   ConnectorLayer adds the class in view mode only. Under prefers-reduced-motion nothing here applies,
+   so the connector holds still as a plain line (its arrowhead still gives the direction). A solid
+   connector needs a dash pattern for the motion to show, so the pattern is part of the flowing state. */
+@media (prefers-reduced-motion: no-preference) {
+  .connector.flow-forward,
+  .connector.flow-backward {
+    stroke-dasharray: 6 5;
+    animation: connector-flow-forward 1.2s linear infinite;
+  }
+
+  .connector.flow-backward {
+    animation-name: connector-flow-backward;
+  }
+}
+
+/* One dash period is 6 + 5 = 11, so the loop is seamless. */
+@keyframes connector-flow-forward {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -11;
+  }
+}
+
+@keyframes connector-flow-backward {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: 11;
+  }
+}

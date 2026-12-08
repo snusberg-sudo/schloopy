@@ -1,6 +1,6 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { addNode, addText, addZone } from "../../core/commands";
+import { addConnector, addNode, addText, addZone } from "../../core/commands";
 import { createDiagram } from "../../core/model";
 import { registerIcons, unregisterIcon } from "../../icons/registry";
 import type { IconDefinition } from "../../icons/types";
@@ -125,14 +125,29 @@ describe("useShortcuts", () => {
     expect(tileOf(id)).toEqual({ x: 4, y: 3 });
   });
 
-  it("Cmd/Ctrl+A selects every node, zone and text, not connectors", () => {
+  it("Cmd/Ctrl+A selects every node, connector, zone and text", () => {
+    state().dispatch((d, ctx) => addNode(d, ctx, { iconId: "t/box", tile: { x: 8, y: 3 } })!.diagram);
+    state().dispatch((d) => addConnector(d, nodes()[0].id, nodes()[1].id)!.diagram);
     state().dispatch((d) => addZone(d, { x: 10, y: 10 }, { x: 12, y: 12 }).diagram);
     state().dispatch((d) => addText(d, { x: 20, y: 20 }, "hi").diagram);
     state().clearSelection();
     const d = state().history.present;
     const ev = press("a", { metaKey: true });
     expect(ev.defaultPrevented).toBe(true);
-    expect([...state().selection].sort()).toEqual([d.nodes[0].id, d.zones[0].id, d.texts[0].id].sort());
+    expect([...state().selection].sort()).toEqual(
+      [...d.nodes, ...d.connectors, ...d.zones, ...d.texts].map((i) => i.id).sort(),
+    );
+    expect(d.connectors).toHaveLength(1);
+    expect(state().selection).toContain(d.connectors[0].id);
+  });
+
+  it("Delete removes a selected connector and leaves its nodes", () => {
+    state().dispatch((d, ctx) => addNode(d, ctx, { iconId: "t/box", tile: { x: 8, y: 3 } })!.diagram);
+    state().dispatch((d) => addConnector(d, nodes()[0].id, nodes()[1].id)!.diagram);
+    state().select([state().history.present.connectors[0].id]);
+    press("Delete");
+    expect(state().history.present.connectors).toHaveLength(0);
+    expect(nodes()).toHaveLength(2);
   });
 
   it("Escape clears the selection and returns to the select tool", () => {

@@ -1,5 +1,6 @@
 import { useLayoutEffect } from "react";
 import "./App.css";
+import { ConnectorLayer } from "./canvas/ConnectorLayer";
 import { NodeLayer } from "./canvas/NodeLayer";
 import { Viewport } from "./canvas/Viewport";
 import { LibraryPanel } from "./ui/LibraryPanel";
@@ -16,6 +17,7 @@ export default function App() {
   return (
     <div className="app">
       <Viewport>
+        <ConnectorLayer />
         <NodeLayer />
       </Viewport>
       <LibraryPanel />

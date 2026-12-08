@@ -1,4 +1,5 @@
 import { footprintsOverlap, type Footprint, type Size, type Tile } from "./geometry";
+import { waypointInsertIndex } from "./routing";
 import {
   newId,
   type Connector,
@@ -252,6 +253,41 @@ export function addConnector(
     flow: "none",
   };
   return { diagram: { ...d, connectors: [...d.connectors, connector] }, id: connector.id };
+}
+
+/** The connector with this id and its two nodes' footprints, or null if any is missing. */
+function connectorEnds(d: Diagram, ctx: CommandCtx, id: string) {
+  const c = d.connectors.find((x) => x.id === id);
+  const from = c && d.nodes.find((n) => n.id === c.from.nodeId);
+  const to = c && d.nodes.find((n) => n.id === c.to.nodeId);
+  return c && from && to ? { c, from: nodeFootprint(from, ctx), to: nodeFootprint(to, ctx) } : null;
+}
+
+const withWaypoints = (d: Diagram, id: string, waypoints: Tile[]): Diagram => ({
+  ...d,
+  connectors: d.connectors.map((c) => (c.id === id ? { ...c, waypoints } : c)),
+});
+
+/** Adds a bend at `tile`, ordered along the route by the leg nearest the tile's centre. */
+export function addWaypoint(d: Diagram, ctx: CommandCtx, connectorId: string, tile: Tile): Diagram | null {
+  const ends = connectorEnds(d, ctx, connectorId);
+  if (!ends) return null;
+  const at = waypointInsertIndex(ends.from, ends.to, ends.c.waypoints, { x: tile.x + 0.5, y: tile.y + 0.5 });
+  return withWaypoints(d, connectorId, [...ends.c.waypoints.slice(0, at), tile, ...ends.c.waypoints.slice(at)]);
+}
+
+export function moveWaypoint(d: Diagram, connectorId: string, index: number, tile: Tile): Diagram | null {
+  const c = d.connectors.find((x) => x.id === connectorId);
+  const current = c?.waypoints[index];
+  if (!c || !current) return null;
+  if (current.x === tile.x && current.y === tile.y) return d;
+  return withWaypoints(d, connectorId, c.waypoints.map((w, i) => (i === index ? tile : w)));
+}
+
+export function removeWaypoint(d: Diagram, connectorId: string, index: number): Diagram | null {
+  const c = d.connectors.find((x) => x.id === connectorId);
+  if (!c || index < 0 || index >= c.waypoints.length) return null;
+  return withWaypoints(d, connectorId, c.waypoints.filter((_, i) => i !== index));
 }
 
 export function addZone(d: Diagram, from: Tile, to: Tile): { diagram: Diagram; id: string } {

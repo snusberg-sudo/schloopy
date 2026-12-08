@@ -5,6 +5,7 @@ import type { ScreenPoint, Tile } from "../core/geometry";
 import { footprintOf } from "../icons/registry";
 import { useEditor } from "../store/editorStore";
 import { itemAtTarget, itemsInRect } from "./canvasItems";
+import { addWaypointAtPointer, isConnectorDoubleClick } from "./connectorTool";
 import { moveDelta } from "./placement";
 import { clientToScreen } from "./viewMath";
 
@@ -48,6 +49,12 @@ export function useCanvasPointer(isPanHeld: () => boolean) {
       const startLocal = local(e);
       const additive = e.shiftKey;
       const item = itemAtTarget(e.target);
+      // Pressing a connector twice adds a waypoint under the pointer; the connector is already selected.
+      const connectorId = item?.kind === "connector" && !additive ? item.id : null;
+      if (isConnectorDoubleClick(connectorId, e) && connectorId) {
+        addWaypointAtPointer(connectorId, e);
+        return;
+      }
 
       let ids: string[] = [];
       if (item) {
@@ -68,6 +75,8 @@ export function useCanvasPointer(isPanHeld: () => boolean) {
       const travelled = (ev: PointerEvent) => Math.hypot(ev.clientX - startClient.x, ev.clientY - startClient.y);
 
       const update = (ev: PointerEvent) => {
+        // A connector is only clicked: dragging from it does nothing.
+        if (item?.kind === "connector") return;
         if (!dragging) {
           if (travelled(ev) < DRAG_THRESHOLD) return;
           dragging = true;

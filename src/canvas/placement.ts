@@ -43,3 +43,11 @@ export function* spiralTiles(origin: Tile, maxRadius = MAX_FREE_TILE_RADIUS): Ge
     yield* ring;
   }
 }
+
+/** One tile per arrow key, along the tile axes (+x runs down-right, +y down-left). */
+export const ARROW_DELTAS: Record<string, Tile> = {
+  ArrowRight: { x: 1, y: 0 },
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowDown: { x: 0, y: 1 },
+  ArrowUp: { x: 0, y: -1 },
+};

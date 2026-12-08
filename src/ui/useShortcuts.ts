@@ -1,18 +1,10 @@
 import { useEffect } from "react";
 import { deleteItems, duplicateItems, moveItems } from "../core/commands";
-import type { Tile } from "../core/geometry";
+import { ARROW_DELTAS } from "../canvas/placement";
 import { useEditor, type Tool } from "../store/editorStore";
 import { inTextEntry } from "./textEntry";
 
 const TOOL_KEYS: Record<string, Tool> = { v: "select", c: "connect", z: "zone", t: "text" };
-
-/** One tile per press, along the tile axes (+x runs down-right, +y down-left). */
-const NUDGE: Record<string, Tile> = {
-  ArrowRight: { x: 1, y: 0 },
-  ArrowLeft: { x: -1, y: 0 },
-  ArrowDown: { x: 0, y: 1 },
-  ArrowUp: { x: 0, y: -1 },
-};
 
 /**
  * Editor keyboard shortcuts. Nothing fires while focus is in a text field (`inTextEntry`), so
@@ -43,7 +35,7 @@ export function useShortcuts(): void {
         if (key === "a" && !e.shiftKey) {
           handled();
           const d = s.history.present;
-          s.select([...d.nodes, ...d.zones, ...d.texts].map((i) => i.id));
+          s.select([...d.nodes, ...d.connectors, ...d.zones, ...d.texts].map((i) => i.id));
         } else if (key === "z" || (key === "y" && e.ctrlKey && !e.shiftKey)) {
           handled();
           if (s.interacting) return;
@@ -69,10 +61,10 @@ export function useShortcuts(): void {
         if (s.interacting || s.selection.length === 0) return;
         s.dispatch((d) => deleteItems(d, s.selection));
         s.clearSelection();
-      } else if (e.key in NUDGE && !e.shiftKey && s.selection.length > 0) {
+      } else if (e.key in ARROW_DELTAS && !e.shiftKey && s.selection.length > 0) {
         handled();
         if (s.interacting) return;
-        const delta = NUDGE[e.key];
+        const delta = ARROW_DELTAS[e.key];
         s.dispatch((d, ctx) => moveItems(d, ctx, s.selection, delta));
       } else if (key in TOOL_KEYS) {
         handled();

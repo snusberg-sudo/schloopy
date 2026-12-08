@@ -20,6 +20,17 @@ describe("canvasItems", () => {
   });
 });
 
+describe("connectors", () => {
+  it("are not listed as footprint items, so a marquee never takes them", () => {
+    const d: Diagram = {
+      ...diagram,
+      connectors: [{ id: "c", from: { nodeId: "a" }, to: { nodeId: "b" }, waypoints: [], style: "solid", flow: "none" }],
+    };
+    expect(canvasItems(d).map((i) => i.id)).toEqual(["a", "b"]);
+    expect(itemsInRect(d, { left: -1000, top: -1000, right: 1000, bottom: 1000 })).toEqual(["a", "b"]);
+  });
+});
+
 describe("itemsInRect", () => {
   // Footprint centres on screen: a (1,1) -> (0, 64); b (5,1) -> (256, 192).
   it("takes items whose footprint centre is inside, edges included", () => {
@@ -41,5 +52,12 @@ describe("itemAtTarget", () => {
     expect(itemAtTarget(host.querySelector("polygon"))).toEqual({ id: "a", kind: "node" });
     expect(itemAtTarget(host.querySelector("#s"))).toBeNull();
     expect(itemAtTarget(null)).toBeNull();
+  });
+
+  it("finds a connector by its hit path, not by the visible path", () => {
+    const host = document.createElement("div");
+    host.innerHTML = `<svg><path id="v" data-connector-id="c"></path><path id="h" data-connector-hit="c"></path></svg>`;
+    expect(itemAtTarget(host.querySelector("#h"))).toEqual({ id: "c", kind: "connector" });
+    expect(itemAtTarget(host.querySelector("#v"))).toBeNull();
   });
 });

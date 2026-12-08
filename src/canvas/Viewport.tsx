@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useEditor } from "../store/editorStore";
 import { setCanvasHost } from "./canvasHost";
+import { ConnectorMarks } from "./ConnectorLayer";
+import { useConnectTool } from "./connectorTool";
 import { DropGhost, iconDropHandlers } from "./DropGhost";
 import { GridLayer } from "./GridLayer";
 import { SelectionOverlay } from "./SelectionOverlay";
@@ -91,6 +93,7 @@ export function Viewport({ children }: { children?: ReactNode }) {
   }, []);
 
   const selectDown = useCanvasPointer(() => spaceRef.current);
+  const connectDown = useConnectTool(() => spaceRef.current);
 
   const endPan = () => {
     if (!drag.current) return;
@@ -103,7 +106,9 @@ export function Viewport({ children }: { children?: ReactNode }) {
     const middle = e.button === 1;
     if (drag.current) return;
     if (!(middle || (e.button === 0 && spaceRef.current))) {
+      // Each handler checks the active tool, so only one acts.
       selectDown(e);
+      connectDown(e);
       return;
     }
     e.preventDefault();
@@ -158,6 +163,7 @@ export function Viewport({ children }: { children?: ReactNode }) {
       >
         {children}
         <SelectionOverlay />
+        <ConnectorMarks />
         <DropGhost />
       </div>
     </div>

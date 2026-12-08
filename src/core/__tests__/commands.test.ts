@@ -2,13 +2,16 @@ import { describe, expect, it } from "vitest";
 import {
   addConnector,
   addNode,
+  addWaypoint,
   addText,
   addZone,
   deleteItems,
   duplicateItems,
   embedUserIcon,
   moveItems,
+  moveWaypoint,
   nodeFootprint,
+  removeWaypoint,
   setSettings,
   setTitle,
   updateItem,
@@ -262,6 +265,66 @@ describe("addConnector", () => {
     expect(addConnector(d, "a", "a")).toBeNull();
     expect(addConnector(d, "a", "zzz")).toBeNull();
     expect(addConnector(d, "zzz", "a")).toBeNull();
+  });
+});
+
+describe("connector waypoints", () => {
+  // Footprints are 1x1 here: a centre (0.5, 0.5), b centre (10.5, 0.5).
+  const withConnector = (waypoints: { x: number; y: number }[] = []) =>
+    fixture({
+      nodes: [node("a", 0, 0), node("b", 10, 0)],
+      connectors: [
+        { id: "c", from: { nodeId: "a" }, to: { nodeId: "b" }, waypoints, style: "solid", flow: "none" },
+      ],
+    });
+
+  it("addWaypoint inserts the tile on the leg nearest to it", () => {
+    const first = addWaypoint(withConnector(), ctx, "c", { x: 4, y: 3 })!;
+    expect(first.connectors[0].waypoints).toEqual([{ x: 4, y: 3 }]);
+    // On the leg from the first waypoint to the target.
+    const second = addWaypoint(first, ctx, "c", { x: 9, y: 2 })!;
+    expect(second.connectors[0].waypoints).toEqual([
+      { x: 4, y: 3 },
+      { x: 9, y: 2 },
+    ]);
+    // Back near the source: goes first.
+    const third = addWaypoint(second, ctx, "c", { x: 2, y: 0 })!;
+    expect(third.connectors[0].waypoints[0]).toEqual({ x: 2, y: 0 });
+    expect(third.connectors[0].waypoints).toHaveLength(3);
+  });
+
+  it("addWaypoint refuses a missing connector or one whose node is gone", () => {
+    expect(addWaypoint(withConnector(), ctx, "zzz", { x: 1, y: 1 })).toBeNull();
+    const orphan = fixture({
+      nodes: [node("a", 0, 0)],
+      connectors: withConnector().connectors,
+    });
+    expect(addWaypoint(orphan, ctx, "c", { x: 1, y: 1 })).toBeNull();
+  });
+
+  it("moveWaypoint replaces one waypoint; the same tile changes nothing", () => {
+    const d = withConnector([
+      { x: 2, y: 2 },
+      { x: 5, y: 2 },
+    ]);
+    const moved = moveWaypoint(d, "c", 1, { x: 6, y: 4 })!;
+    expect(moved.connectors[0].waypoints).toEqual([
+      { x: 2, y: 2 },
+      { x: 6, y: 4 },
+    ]);
+    expect(moveWaypoint(d, "c", 1, { x: 5, y: 2 })).toBe(d);
+    expect(moveWaypoint(d, "c", 2, { x: 6, y: 4 })).toBeNull();
+    expect(moveWaypoint(d, "zzz", 0, { x: 6, y: 4 })).toBeNull();
+  });
+
+  it("removeWaypoint drops one waypoint and keeps the connector", () => {
+    const d = withConnector([
+      { x: 2, y: 2 },
+      { x: 5, y: 2 },
+    ]);
+    const r = removeWaypoint(d, "c", 0)!;
+    expect(r.connectors[0].waypoints).toEqual([{ x: 5, y: 2 }]);
+    expect(removeWaypoint(d, "c", 5)).toBeNull();
   });
 });
 

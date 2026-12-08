@@ -33,6 +33,20 @@ type EditorState = {
 
 const ctx: CommandCtx = { footprintOf };
 
+/** `selection` without the ids that no longer name an item of `d` (the same array if none went). */
+function prunedSelection(selection: string[], d: Diagram): string[] {
+  if (selection.length === 0) return selection;
+  const alive = new Set([...d.nodes, ...d.connectors, ...d.zones, ...d.texts].map((i) => i.id));
+  const kept = selection.filter((id) => alive.has(id));
+  return kept.length === selection.length ? selection : kept;
+}
+
+/** Every change of the present diagram goes through here, so the selection never outlives its items. */
+const adopt = (s: EditorState, history: History): Pick<EditorState, "history" | "selection"> => ({
+  history,
+  selection: prunedSelection(s.selection, history.present),
+});
+
 export const useEditor = create<EditorState>()((set, get) => ({
   history: createHistory(createDiagram("Untitled diagram")),
   selection: [],
@@ -46,11 +60,11 @@ export const useEditor = create<EditorState>()((set, get) => ({
     const next = fn(history.present, ctx);
     if (next === null) return false;
     const committed = commit(history, next);
-    if (committed !== history) set({ history: committed });
+    if (committed !== history) set((s) => adopt(s, committed));
     return true;
   },
-  undo: () => set((s) => ({ history: undo(s.history) })),
-  redo: () => set((s) => ({ history: redo(s.history) })),
+  undo: () => set((s) => adopt(s, undo(s.history))),
+  redo: () => set((s) => adopt(s, redo(s.history))),
   select: (ids, additive = false) =>
     set((s) => ({ selection: additive ? [...new Set([...s.selection, ...ids])] : [...new Set(ids)] })),
   clearSelection: () => set({ selection: [] }),

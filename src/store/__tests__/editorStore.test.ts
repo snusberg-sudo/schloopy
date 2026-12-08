@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { addNode, setTitle } from "../../core/commands";
+import { addConnector, addNode, deleteItems, setTitle } from "../../core/commands";
 import { createDiagram } from "../../core/model";
 import { useEditor } from "../editorStore";
 
@@ -105,5 +105,63 @@ describe("simple setters", () => {
       view: { panX: 1, panY: 2, zoom: 0.5 },
       interacting: true,
     });
+  });
+});
+
+describe("selection pruning", () => {
+  /** Two nodes and a connector between them, selected. */
+  const setup = () => {
+    let a = "";
+    let b = "";
+    let c = "";
+    initial().dispatch((d, ctx) => {
+      const r = addNode(d, ctx, { iconId: "missing-icon", tile: { x: 0, y: 0 } })!;
+      a = r.id;
+      return r.diagram;
+    });
+    initial().dispatch((d, ctx) => {
+      const r = addNode(d, ctx, { iconId: "missing-icon", tile: { x: 6, y: 0 } })!;
+      b = r.id;
+      return r.diagram;
+    });
+    initial().dispatch((d) => {
+      const r = addConnector(d, a, b)!;
+      c = r.id;
+      return r.diagram;
+    });
+    initial().select([a, b, c]);
+    return { a, b, c };
+  };
+
+  it("drops ids that a command removed, including connectors that went with a node", () => {
+    const { a, b, c } = setup();
+    initial().dispatch((d) => deleteItems(d, [a]));
+    expect(initial().selection).toEqual([b]);
+    expect(initial().selection).not.toContain(c);
+  });
+
+  it("drops ids that an undo removed, and keeps those that exist", () => {
+    const { a, b } = setup();
+    initial().undo(); // the connector is gone
+    expect(initial().selection).toEqual([a, b]);
+    initial().undo(); // node b is gone
+    expect(initial().selection).toEqual([a]);
+  });
+
+  it("drops ids a redo removed", () => {
+    const { a, b, c } = setup();
+    initial().dispatch((d) => deleteItems(d, [a]));
+    initial().undo();
+    initial().select([a, b, c]);
+    initial().redo();
+    expect(initial().selection).toEqual([b]);
+  });
+
+  it("keeps the same selection array when nothing was pruned", () => {
+    const { a } = setup();
+    initial().select([a]);
+    const before = initial().selection;
+    initial().dispatch((d) => setTitle(d, "Renamed"));
+    expect(initial().selection).toBe(before);
   });
 });

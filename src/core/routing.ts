@@ -8,7 +8,8 @@ const centreOf = (f: Footprint): Tile => ({
 
 const samePoint = (a: Tile, b: Tile) => a.x === b.x && a.y === b.y;
 
-/** Drop repeated points and points in the middle of a straight run. */
+/** Drop repeated points and points in the middle of a straight run. A point where the route
+ * reverses on itself is a real bend and stays. */
 function simplify(points: Tile[]): Tile[] {
   const out: Tile[] = [];
   for (const p of points) {
@@ -16,8 +17,10 @@ function simplify(points: Tile[]): Tile[] {
     while (out.length >= 2) {
       const a = out[out.length - 2];
       const b = out[out.length - 1];
-      const collinear = (a.x === b.x && b.x === p.x) || (a.y === b.y && b.y === p.y);
-      if (!collinear) break;
+      const straightOn =
+        (a.x === b.x && b.x === p.x && (b.y - a.y) * (p.y - b.y) > 0) ||
+        (a.y === b.y && b.y === p.y && (b.x - a.x) * (p.x - b.x) > 0);
+      if (!straightOn) break;
       out.pop();
     }
     out.push(p);
@@ -70,6 +73,56 @@ export function routeConnector(from: Footprint, to: Footprint, waypoints: Tile[]
   }
   const clippedStart = clipStart(simplify(path), from);
   return clipStart(clippedStart.slice().reverse(), to).reverse();
+}
+
+const legStops = (stops: Tile[], j: number): [Tile, Tile, Tile] => [
+  stops[j],
+  { x: stops[j + 1].x, y: stops[j].y },
+  stops[j + 1],
+];
+
+/** Distance from `p` to the axis-aligned segment `a`-`b`. */
+function distanceToSegment(p: Tile, a: Tile, b: Tile): number {
+  const dx = Math.min(Math.max(p.x, Math.min(a.x, b.x)), Math.max(a.x, b.x)) - p.x;
+  const dy = Math.min(Math.max(p.y, Math.min(a.y, b.y)), Math.max(a.y, b.y)) - p.y;
+  return Math.hypot(dx, dy);
+}
+
+/**
+ * Where in `waypoints` a new waypoint belongs, so the route still visits them in order:
+ * the index of the leg (source to first waypoint, waypoint to waypoint, ..., last waypoint
+ * to target) whose L-shaped run passes nearest `point` (world tiles). A tie goes to the earlier leg.
+ */
+export function waypointInsertIndex(from: Footprint, to: Footprint, waypoints: Tile[], point: Tile): number {
+  const stops = [centreOf(from), ...waypoints.map((w) => ({ x: w.x + 0.5, y: w.y + 0.5 })), centreOf(to)];
+  let best = 0;
+  let bestDistance = Infinity;
+  for (let j = 0; j + 1 < stops.length; j++) {
+    const [a, corner, b] = legStops(stops, j);
+    const dist = Math.min(distanceToSegment(point, a, corner), distanceToSegment(point, corner, b));
+    if (dist < bestDistance) {
+      best = j;
+      bestDistance = dist;
+    }
+  }
+  return best;
+}
+
+/** The point halfway along an axis-aligned route by length (the origin for an empty route). */
+export function routeMidpoint(points: Tile[]): Tile {
+  if (points.length === 0) return { x: 0, y: 0 };
+  const lengths = points.slice(1).map((p, i) => Math.abs(p.x - points[i].x) + Math.abs(p.y - points[i].y));
+  let remaining = lengths.reduce((sum, l) => sum + l, 0) / 2;
+  for (let i = 0; i < lengths.length; i++) {
+    if (remaining <= lengths[i]) {
+      const t = lengths[i] === 0 ? 0 : remaining / lengths[i];
+      const a = points[i];
+      const b = points[i + 1];
+      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+    }
+    remaining -= lengths[i];
+  }
+  return points[points.length - 1];
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;

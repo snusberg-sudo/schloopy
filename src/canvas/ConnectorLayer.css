@@ -1,0 +1,101 @@
+.connector-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.connector-layer__svg,
+.connect-preview {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.connector,
+.connector__halo,
+.connector__hit,
+.connect-preview path {
+  fill: none;
+  stroke-linejoin: round;
+}
+
+.connector {
+  stroke: var(--connector-stroke);
+  stroke-width: var(--connector-width);
+  pointer-events: none;
+}
+
+.connector[data-style="dashed"] {
+  stroke-dasharray: 6 5;
+}
+
+.connector-arrow path {
+  fill: var(--connector-stroke);
+}
+
+/* The selected connector: an accent construction mark under the line. */
+.connector__halo {
+  stroke: color-mix(in srgb, var(--selection-stroke) 45%, transparent);
+  stroke-width: calc(var(--connector-width) + 5px);
+  pointer-events: none;
+}
+
+/* Wide and invisible so a 1.5px line is clickable; the width is set per zoom in the component. */
+.connector__hit {
+  stroke: transparent;
+  pointer-events: stroke;
+}
+
+.connector__label {
+  position: absolute;
+  max-width: 24ch;
+  padding: 0 var(--space-1);
+  transform: translate(-50%, -50%);
+  overflow: hidden;
+  background: var(--ground);
+  color: var(--node-label);
+  font-family: var(--font-canvas);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-ui);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.connect-preview path {
+  stroke: var(--selection-stroke);
+  stroke-width: var(--selection-width);
+  stroke-dasharray: 6 5;
+  vector-effect: non-scaling-stroke;
+}
+
+/* The button is the hit target (set per zoom in the component); the diamond is its visible mark. */
+.waypoint-handle {
+  position: absolute;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+
+.waypoint-handle::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border: var(--selection-width) solid var(--selection-stroke);
+  background: var(--ground);
+}
+
+.waypoint-handle:active {
+  cursor: grabbing;
+}
