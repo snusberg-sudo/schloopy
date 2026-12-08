@@ -1,4 +1,5 @@
 import { useLayoutEffect } from "react";
+import { Viewport } from "./canvas/Viewport";
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
@@ -15,5 +16,5 @@ export default function App() {
     return () => query.removeEventListener("change", onChange);
   }, []);
 
-  return null;
+  return <Viewport />;
 }
