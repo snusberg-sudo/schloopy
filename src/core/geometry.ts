@@ -46,7 +46,11 @@ export function footprintsOverlap(a: Footprint, b: Footprint): boolean {
   );
 }
 
-/** Painter's-order comparator: negative when `a` should be drawn before `b`. */
+/**
+ * Painter's-order comparator: negative when `a` should be drawn before `b`.
+ * Ascending near-corner sum (x + w) + (y + h), then smaller tile.x first.
+ */
 export function compareDepth(a: Footprint, b: Footprint): number {
-  return a.tile.x + a.tile.y - (b.tile.x + b.tile.y) || a.tile.x - b.tile.x;
+  const near = (f: Footprint) => f.tile.x + f.size.w + f.tile.y + f.size.h;
+  return near(a) - near(b) || a.tile.x - b.tile.x;
 }

@@ -53,4 +53,12 @@ describe("footprints", () => {
     expect(compareDepth(f(2, 0), f(0, 2))).toBeGreaterThan(0);
     expect(compareDepth(f(1, 1), f(1, 1))).toBe(0);
   });
+
+  it("uses the near corner, so footprint size matters", () => {
+    // 3x3 at (1,1) has near-corner sum 8; 1x1 at (2,2) has sum 6.
+    expect(compareDepth(f(1, 1, 3, 3), f(2, 2, 1, 1))).toBeGreaterThan(0);
+    expect(compareDepth(f(2, 2, 1, 1), f(1, 1, 3, 3))).toBeLessThan(0);
+    // Equal near-corner sums (6) tie-break on smaller tile.x.
+    expect(compareDepth(f(0, 0, 3, 3), f(2, 2, 1, 1))).toBeLessThan(0);
+  });
 });
