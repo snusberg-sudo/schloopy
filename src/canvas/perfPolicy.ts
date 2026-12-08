@@ -10,6 +10,16 @@ export const PERF_POLICY: {
    * this on; without it, even all three fallbacks leave WebKit below 55 fps.
    */
   layerPerFigure: boolean;
+  /**
+   * The layer hint applies only while view.zoom <= this, in every engine (no
+   * engine sniffing). Chromium draws a composited figure host under the scaled
+   * world soft at any zoom above 1, and no refresh fixes it, so the hint should
+   * stop as low as possible. WebKit needs it while many figures are in view:
+   * without it, pan at 1.45× is ~50 fps, at 1.5× ~56–61, at 2× 98 (Task 8, perf
+   * notes (f)). 1.5 is the lowest value where every zoom above it pans ≥ 55 fps,
+   * so Chromium is soft between 1× and 1.5×.
+   */
+  layerMaxZoom: number;
   /** Hold the figure animation loop during an active pan, zoom or drag; resume on release. */
   pauseDuringInteraction: boolean;
   /** Unmount figures outside the viewport (plus margin). */
@@ -18,6 +28,7 @@ export const PERF_POLICY: {
   snapshotBelowZoom: number | null;
 } = {
   layerPerFigure: true,
+  layerMaxZoom: 1.5,
   pauseDuringInteraction: true,
   unmountOffscreen: false,
   snapshotBelowZoom: null,

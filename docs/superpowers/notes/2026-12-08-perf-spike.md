@@ -236,27 +236,39 @@ Controller rulings, 2026-12-08:
 
 - **(a) Approach A is kept.** It is reopened only if all the fallbacks fail, and with the per-figure layer it clears the bar.
 - **(b) `layerPerFigure: true`.** It is in `PERF_POLICY`, and the canvas gives every figure host `will-change: transform`.
-- **(c) Chromium softness.** About 150 ms after the last wheel or pinch event of a zoom gesture, the canvas drops `will-change` from the figure hosts and restores it on the next frame, so the layers re-raster at the new scale. This happens in every engine, with no browser sniffing.
+- **(c) Chromium softness.** About 150 ms after the last wheel or pinch event of a zoom gesture, the canvas drops `will-change` from the figure hosts and restores it on the next frame, so the layers re-raster at the new scale. This happens in every engine, with no browser sniffing. *Superseded by (f): measured, it does not sharpen Chromium, and it was removed.*
 - **(d) Pause.** The canvas pauses figures by holding the shared figure rAF loop, as the spike does, not through `play`, because Phosphor and Slow animate without `play`. The canvas's own loops use the native `requestAnimationFrame`.
 - **(e) Idle at fit zoom.** WebKit's idle @fit rate of about 57 fps is accepted, because the bar is set on pan and zoom. `snapshotBelowZoom` stays `null`.
-- **(f) Zoom settle (Task 8), measured.** `spike/zoom-settle.ts` loads `perf-200` into the real app through `window.__schloopy`, wheel-zooms 10 notches (1× → 2.59×) over the Terrain figure, and waits for the settle. Same machine, 1440×900 at `deviceScaleFactor: 2`, headed.
+- **(f) Zoom and the layer hint (Task 8), measured.** All runs: same machine, 1440×900 at `deviceScaleFactor: 2`, headed, `perf-200`, pause on.
 
-  WebKit, longest native frame interval (ms), 5 runs each:
+  *The one-frame refresh from (c), measured and removed.* `spike/zoom-settle.ts` (first version) zoomed the real app 1× → 2.59× over the Terrain figure. In WebKit the refresh made the settle frame 55–56 ms (11–12 ms without it, 5 runs each). In Chromium it bought nothing. The crop sharpness (mean absolute Laplacian of a 778×622 crop; higher is sharper) was 2.790 with the hint, with or without the refresh, and also with `translateZ(0)` instead. Dropping the hint by hand for 0 ms to 1 s and restoring it gave 2.790 every time. Only no hint gave 3.784. Chromium draws any composited host under the scaled world soft, so the cause is not a stale raster. WebKit was sharp in every variant (3.877). **Ruling: the refresh is removed, and (c) no longer applies.**
 
-  | Variant | Wheel burst | Settle (last wheel +100…+700 ms) | After (+700…+1000 ms) |
+  *Ruling: the hint is gated by zoom, with the same rule in every engine.* `PERF_POLICY.layerMaxZoom`: figure hosts get `will-change: transform` only while `view.zoom <= layerMaxZoom`. NodeLayer toggles it only when the zoom crosses that value.
+
+  WebKit without the hint, from `spike/measure.ts --combos pause --layers none --zooms …` (perf.html; mean fps, with the max frame in ms in brackets):
+
+  | Zoom | Pan | Drag | Idle |
   | --- | --- | --- | --- |
-  | refresh (drop `will-change` one frame, restore) | 14–16 | **55–56** | 11 |
-  | refresh neutralised | 15–17 | 11–12 | 11 |
+  | 1.1× | 39.6 (29) | 100 (15) | 76.1 (40) |
+  | 1.2× | 43.7 (25) | 99.9 (17) | 89.9 (21) |
+  | 1.3× | 49.0 (25) | 100 (11) | 99.8 (20) |
+  | 1.4× | 53.0 (25) | 85.0 (143) | 100 (16) |
+  | 1.45× | 49.5 / 52.4 (29 / 22) | 100 (13) | 100 (15–18) |
+  | 1.5× | 59.4 / 60.4 / 60.9 / 56.4 (21–38) | 100 (11–13) | 100 (13–17)¹ |
+  | 1.6× | 71.1 / 73.1 (30 / 19) | 100 (11–13) | 99.8 (16–19) |
+  | 2× | 98.4 (26) | 100 (13) | 100 (13) |
+  | 3× | 100 (23) | 100 (12) | 100 (12) |
 
-  Sharpness of a 778×622 crop of the figure at 2.59× (mean absolute Laplacian of luminance; higher is sharper):
+  ¹ One of the four 1.5× idle runs read 9.3 fps (max 222 ms), right after the 1.4× drag hitch; the other three read 100. I treat it as an outlier.
 
-  | Variant | Chromium | WebKit |
+  Pan at 1× (the first threshold) fails everywhere from 1.1× to 1.45×. Pan rises with zoom, because fewer figures are in view, and passes from 1.5× on. **Decision: `layerMaxZoom = 1.5`**, the lowest value at which every zoom above it pans at ≥ 55 fps. The margin at 1.5× is thin (56.4–60.9). **So Chromium figures are soft between 1× and 1.5×**, where the hint is on. Above 1.5× they are sharp. Chromium crop at 2.59×, as built: 3.784, the same as the no-hint reference (2.790 with the hint forced on). WebKit: 3.877 either way.
+
+  Crossing the threshold during a wheel zoom, in WebKit (`spike/zoom-settle.ts`; the longest native frame in a 6-notch burst plus 400 ms; 5 runs):
+
+  | Burst | layerMaxZoom 1 | layerMaxZoom 1.5 |
   | --- | --- | --- |
-  | no layer hint at all (reference) | 3.784 | 3.877 |
-  | `will-change: transform` + refresh | 2.790 | 3.877 |
-  | `will-change: transform`, no refresh | 2.790 | 3.877 |
-  | `transform: translateZ(0)` instead | 2.790 | 3.877 |
+  | zooming in, crossing (200 layers dropped) | 38–40 ms | 29–30 ms |
+  | zooming out, crossing (200 layers created) | 50–53 ms | 42–44 ms |
+  | same bursts above the threshold, no crossing | 12–19 ms | 13–19 ms |
 
-  Chromium, dropping the hint by hand after the settle for 0, 16, 50, 100, 250 or 1000 ms and then restoring it: 2.790 every time, also 1 s later. Never restoring it: 3.784.
-
-  **Decision:** the drop/restore is kept as ruled in (c), because WebKit's settle frame (55 ms) is under the 100 ms limit set for Task 8. **But it does not do its job.** Chromium is soft whenever a figure host is composited under the scaled world, however long the hint is dropped. The cause is not a stale raster, so no refresh can fix it. WebKit is sharp in every variant, so there it only costs one 55 ms frame per zoom. This needs a controller decision. Options: (1) remove the refresh and accept softer figures in Chromium while zoomed in; (2) make `layerPerFigure` decide per engine through a feature test, with no user-agent sniffing (Chromium measured 100 fps without the hint in Task 6); (3) remove the hint while zoom ≥ some level in every engine, and re-measure WebKit.
+  A crossing costs one frame of 30–44 ms in WebKit, once per crossing, and it falls inside a wheel burst while figures are held.

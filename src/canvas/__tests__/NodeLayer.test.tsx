@@ -1,38 +1,17 @@
 import { act, cleanup, render } from "@testing-library/react";
+import { Profiler } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { createDiagram, type Diagram, type DiagramNode } from "../../core/model";
 import { registerIcons, unregisterIcon } from "../../icons/registry";
 import type { IconDefinition, IconOptions } from "../../icons/types";
 import { useEditor } from "../../store/editorStore";
 
-const clock = vi.hoisted(() => {
-  const frames = new Map<number, FrameRequestCallback>();
-  let next = 1;
-  return {
-    frames,
-    nativeRaf: (cb: FrameRequestCallback) => {
-      frames.set(next, cb);
-      return next++;
-    },
-    nativeCancelRaf: (id: number) => {
-      frames.delete(id);
-    },
-    setFiguresHeld: vi.fn(),
-    flushFrame() {
-      const due = [...frames.values()];
-      frames.clear();
-      for (const cb of due) cb(0);
-    },
-  };
-});
+const clock = vi.hoisted(() => ({ setFiguresHeld: vi.fn() }));
 
-vi.mock("../figureClock", () => ({
-  nativeRaf: clock.nativeRaf,
-  nativeCancelRaf: clock.nativeCancelRaf,
-  setFiguresHeld: clock.setFiguresHeld,
-}));
+vi.mock("../figureClock", () => ({ setFiguresHeld: clock.setFiguresHeld }));
 
 import { NodeLayer } from "../NodeLayer";
+import { PERF_POLICY } from "../perfPolicy";
 
 type Mounted = {
   host: HTMLElement;
@@ -91,7 +70,6 @@ let prefersDark = false;
 beforeEach(() => {
   mounted = [];
   prefersDark = false;
-  clock.frames.clear();
   clock.setFiguresHeld.mockClear();
   window.matchMedia = vi.fn((query: string) => ({
     matches: query.includes("dark") ? prefersDark : false,
@@ -254,37 +232,40 @@ describe("NodeLayer", () => {
     expect(host.getAttribute("tabindex")).toBe("-1");
   });
 
-  it("drops the per-figure layer hint for one frame after a zoom settles, then restores it", () => {
+  it("gives figures their layer hint only while the zoom is at or below layerMaxZoom", () => {
+    const max = PERF_POLICY.layerMaxZoom;
+    const setZoom = (zoom: number) => act(() => useEditor.getState().setView({ panX: 0, panY: 0, zoom }));
     load([node("n1", "test/a", 0, 0)]);
     const { container } = render(<NodeLayer />);
     const layer = container.querySelector<HTMLElement>(".node-layer")!;
+    setZoom(max);
     expect(layer.hasAttribute("data-layered")).toBe(true);
-
-    // During the wheel burst nothing happens.
-    act(() => {
-      useEditor.getState().setInteracting(true);
-      useEditor.getState().setView({ panX: 0, panY: 0, zoom: 2 });
-    });
-    expect(layer.hasAttribute("data-reraster")).toBe(false);
-
-    // The burst ends: drop now, keep it dropped through one rendered frame, then restore.
-    act(() => useEditor.getState().setInteracting(false));
-    expect(layer.hasAttribute("data-reraster")).toBe(true);
-    clock.flushFrame();
-    expect(layer.hasAttribute("data-reraster")).toBe(true);
-    clock.flushFrame();
-    expect(layer.hasAttribute("data-reraster")).toBe(false);
+    setZoom(max * 1.1);
+    expect(layer.hasAttribute("data-layered")).toBe(false);
+    setZoom(max * 2);
+    expect(layer.hasAttribute("data-layered")).toBe(false);
+    setZoom(max * 0.5);
+    expect(layer.hasAttribute("data-layered")).toBe(true);
   });
 
-  it("does not drop the layer hint after a pan that leaves the zoom unchanged", () => {
+  it("re-renders on zoom changes only when the zoom crosses layerMaxZoom", () => {
+    const max = PERF_POLICY.layerMaxZoom;
+    const setZoom = (zoom: number) => act(() => useEditor.getState().setView({ panX: 0, panY: 0, zoom }));
     load([node("n1", "test/a", 0, 0)]);
-    const { container } = render(<NodeLayer />);
-    const layer = container.querySelector<HTMLElement>(".node-layer")!;
-    act(() => {
-      useEditor.getState().setInteracting(true);
-      useEditor.getState().setView({ panX: 40, panY: 10, zoom: 1 });
-    });
-    act(() => useEditor.getState().setInteracting(false));
-    expect(layer.hasAttribute("data-reraster")).toBe(false);
+    setZoom(max * 0.5);
+    const onRender = vi.fn();
+    render(
+      <Profiler id="nodes" onRender={onRender}>
+        <NodeLayer />
+      </Profiler>,
+    );
+    onRender.mockClear();
+    setZoom(max * 0.8);
+    setZoom(max);
+    expect(onRender).not.toHaveBeenCalled();
+    setZoom(max * 1.2);
+    expect(onRender).toHaveBeenCalledTimes(1);
+    setZoom(max * 2);
+    expect(onRender).toHaveBeenCalledTimes(1);
   });
 });

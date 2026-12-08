@@ -3,7 +3,9 @@
  *
  *   npx tsx spike/measure.ts --browser chromium|webkit [--headless] [--dpr 2]
  *                            [--combos none,pause,pause+unmount,all] [--layers none|world|hosts|both]
- *                            [--offscreen]
+ *                            [--offscreen] [--zooms 1.5,2,3]
+ *
+ * --zooms replaces the default scenarios with idle, pan and drag at each listed zoom.
  *
  * Each fallback combination gets a fresh page; each scenario reads frame stats
  * from window.__perf. Prints one JSON line per result and a Markdown table.
@@ -11,7 +13,7 @@
 import { chromium, webkit, type Browser, type Page } from "@playwright/test";
 import type { FrameStats } from "./perf";
 
-const BASE = "http://localhost:5173/spike/perf.html";
+const BASE = `${process.env.SPIKE_BASE ?? "http://localhost:5173"}/spike/perf.html`;
 const VIEWPORT = { width: 1440, height: 900 };
 const SCENARIO_MS = 5000;
 const SETTLE_MS = 1500;
@@ -33,6 +35,7 @@ const dpr = Number(arg("dpr") ?? "2");
 const combos = (arg("combos") ?? Object.keys(COMBOS).join(",")).split(",");
 const offscreen = process.argv.includes("--offscreen");
 const layers = arg("layers") ?? "none";
+const zooms = arg("zooms")?.split(",").map(Number);
 
 type Row = { browser: string; combo: string; scenario: string } & FrameStats;
 
@@ -110,6 +113,15 @@ async function measureCombo(browser: Browser, combo: string): Promise<Row[]> {
     console.log(JSON.stringify(row));
     rows.push(row);
   };
+  if (zooms) {
+    for (const z of zooms) {
+      await run(`idle @${z}×`, z, idle);
+      await run(`pan @${z}×`, z, pan);
+      await run(`drag @${z}×`, z, drag);
+    }
+    await page.close();
+    return rows;
+  }
   await run("idle @1×", 1, idle);
   await run("pan @1×", 1, pan);
   await run("drag @1×", 1, drag);

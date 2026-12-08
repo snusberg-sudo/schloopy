@@ -28,14 +28,10 @@
   position: absolute;
 }
 
-/* One compositing layer per figure (PERF_POLICY.layerPerFigure); dropped for a
-   frame after a zoom settles so the layers re-rasterise at the new scale. */
+/* One compositing layer per figure, only at or below PERF_POLICY.layerMaxZoom
+   (NodeLayer sets data-layered). */
 .node-layer[data-layered] .node__figure {
   will-change: transform;
-}
-
-.node-layer[data-layered][data-reraster] .node__figure {
-  will-change: auto;
 }
 
 .node__placeholder {

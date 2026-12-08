@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useReducer, useRef, type RefObject } from "react";
+import { memo, useEffect, useMemo, useReducer } from "react";
 import { nodeFootprint, type CommandCtx } from "../core/commands";
 import { compareDepth } from "../core/geometry";
 import type { DiagramNode } from "../core/model";
@@ -6,7 +6,7 @@ import { footprintOf, getIcon, subscribeIcons } from "../icons/registry";
 import type { IconDefinition } from "../icons/types";
 import { useEditor } from "../store/editorStore";
 import { useResolvedTheme } from "../useResolvedTheme";
-import { nativeCancelRaf, nativeRaf, setFiguresHeld } from "./figureClock";
+import { setFiguresHeld } from "./figureClock";
 import { FigurePlaceholder, NodeFigure } from "./NodeFigure";
 import { figureBox, hitDiamond, labelAnchor } from "./nodePlacement";
 import { PERF_POLICY } from "./perfPolicy";
@@ -67,37 +67,18 @@ const NodeView = memo(function NodeView({ node, icon, theme, stillAll, interacti
   );
 });
 
-/**
- * Hold the figure clock while the view is being panned or zoomed. Then, once a
- * zoom has settled, drop the per-figure layer hint for one rendered frame so the
- * browser re-rasterises figures at the new scale (Chromium keeps a will-change
- * layer's old raster and goes soft otherwise).
- */
-function useFigureFrames(layerRef: RefObject<HTMLDivElement | null>): void {
+/** Hold the figure clock while the view is being panned or zoomed; release on unmount. */
+function useFigureHold(): void {
   const interacting = useEditor((s) => s.interacting);
-  const zoom = useEditor((s) => s.view.zoom);
-  const rasterZoom = useRef(zoom);
-
   useEffect(() => {
     setFiguresHeld(PERF_POLICY.pauseDuringInteraction && interacting);
   }, [interacting]);
   useEffect(() => () => setFiguresHeld(false), []);
-
-  useEffect(() => {
-    const layer = layerRef.current;
-    if (!PERF_POLICY.layerPerFigure || !layer || interacting || zoom === rasterZoom.current) return;
-    rasterZoom.current = zoom;
-    layer.dataset.reraster = "";
-    // The first callback runs before the next frame renders, so wait one more to restore.
-    let frame = nativeRaf(() => {
-      frame = nativeRaf(() => delete layer.dataset.reraster);
-    });
-    return () => {
-      nativeCancelRaf(frame);
-      delete layer.dataset.reraster;
-    };
-  }, [layerRef, interacting, zoom]);
 }
+
+/** Whether figure hosts get their own layer now. A boolean selector, so this re-renders only at threshold crossings. */
+const useLayered = (): boolean =>
+  useEditor((s) => PERF_POLICY.layerPerFigure && s.view.zoom <= PERF_POLICY.layerMaxZoom);
 
 /** Every diagram node in depth order: hit diamond, live figure (or placeholder) and label. */
 export function NodeLayer() {
@@ -105,10 +86,10 @@ export function NodeLayer() {
   const stillAll = useEditor((s) => s.history.present.settings.stillAll);
   const interactive = useEditor((s) => s.mode === "view");
   const theme = useResolvedTheme();
-  const layerRef = useRef<HTMLDivElement>(null);
   const [iconsVersion, iconsChanged] = useReducer((n: number) => n + 1, 0);
   useEffect(() => subscribeIcons(iconsChanged), []);
-  useFigureFrames(layerRef);
+  const layered = useLayered();
+  useFigureHold();
 
   // iconsVersion is a dependency because footprints and icons come from the registry.
   const ordered = useMemo(
@@ -120,7 +101,7 @@ export function NodeLayer() {
   );
 
   return (
-    <div ref={layerRef} className="node-layer" data-layered={PERF_POLICY.layerPerFigure ? "" : undefined}>
+    <div className="node-layer" data-layered={layered ? "" : undefined}>
       {ordered.map(({ node, icon }) => (
         <NodeView
           key={node.id}
