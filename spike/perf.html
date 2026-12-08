@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Schloopy perf spike</title>
+    <style>
+      html,
+      body {
+        height: 100%;
+        overflow: hidden;
+      }
+      #viewport {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+        cursor: grab;
+        touch-action: none;
+      }
+      #world {
+        position: absolute;
+        left: 0;
+        top: 0;
+        transform-origin: 0 0;
+      }
+      .figure-host {
+        position: absolute;
+        left: 0;
+        top: 0;
+        pointer-events: none;
+      }
+      .figure-host > img {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      #meter {
+        position: fixed;
+        left: var(--space-3);
+        top: var(--space-3);
+        padding: var(--space-2) var(--space-3);
+        background: var(--panel-bg);
+        border: var(--panel-border);
+        border-radius: var(--control-radius);
+        font-size: var(--text-sm);
+        font-variant-numeric: tabular-nums;
+        pointer-events: none;
+        white-space: pre;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="viewport"><div id="world"></div></div>
+    <div id="meter" aria-live="off"></div>
+    <script type="module" src="./perf.ts"></script>
+  </body>
+</html>
