@@ -1,0 +1,93 @@
+import { useEffect, useMemo, useReducer, useState, type DragEvent } from "react";
+import { ICON_DRAG_TYPE, useIconDrag } from "../canvas/iconDrag";
+import { placeIconNearCentre } from "../canvas/placeIcon";
+import { searchIcons, subscribeIcons } from "../icons/registry";
+import type { IconDefinition } from "../icons/types";
+import { useResolvedTheme } from "../useResolvedTheme";
+import { IconThumb } from "./IconThumb";
+import "./LibraryPanel.css";
+
+const SECTIONS: { pack: IconDefinition["pack"]; title: string }[] = [
+  { pack: "hairline", title: "Hairline" },
+  { pack: "schloopy", title: "Schloopy" },
+  { pack: "user", title: "My icons" },
+];
+
+function LibraryItem({ icon, theme }: { icon: IconDefinition; theme: "light" | "dark" }) {
+  const onDragStart = (e: DragEvent<HTMLButtonElement>) => {
+    e.dataTransfer.setData(ICON_DRAG_TYPE, icon.id);
+    // Firefox needs a standard type to start the drag.
+    e.dataTransfer.setData("text/plain", icon.name);
+    e.dataTransfer.effectAllowed = "copy";
+    useIconDrag.getState().start(icon.id);
+  };
+  return (
+    <button
+      type="button"
+      className="library-item"
+      data-icon-id={icon.id}
+      draggable
+      onDragStart={onDragStart}
+      onDragEnd={() => useIconDrag.getState().end()}
+      onDoubleClick={() => placeIconNearCentre(icon.id)}
+      // A click with no pointer behind it is Enter or Space on the focused item.
+      onClick={(e) => {
+        if (e.detail === 0) placeIconNearCentre(icon.id);
+      }}
+    >
+      <IconThumb icon={icon} theme={theme} />
+      <span className="library-item__name">{icon.name}</span>
+    </button>
+  );
+}
+
+/** The left panel: search plus the icon packs. Drag an item onto the canvas, or double-click it. */
+export function LibraryPanel() {
+  const [query, setQuery] = useState("");
+  const [iconsVersion, iconsChanged] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => subscribeIcons(iconsChanged), []);
+  const theme = useResolvedTheme();
+
+  // iconsVersion is a dependency because the results come from the registry.
+  const results = useMemo(() => searchIcons(query), [query, iconsVersion]);
+  const sections = SECTIONS.map((s) => ({ ...s, icons: results.filter((i) => i.pack === s.pack) })).filter(
+    (s) => s.icons.length > 0,
+  );
+  const trimmed = query.trim();
+
+  return (
+    <aside className="library-panel" aria-label="Icon library">
+      <input
+        className="library-panel__search"
+        type="text"
+        placeholder="Search icons"
+        aria-label="Search icons"
+        autoComplete="off"
+        spellCheck={false}
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      <div className="library-panel__scroll">
+        {sections.map(({ pack, title, icons }) => (
+          <section key={pack} className="library-section" aria-labelledby={`library-${pack}`}>
+            <h2 id={`library-${pack}`} className="library-section__title">
+              {title}
+            </h2>
+            <ul className="library-section__grid">
+              {icons.map((icon) => (
+                <li key={icon.id}>
+                  <LibraryItem icon={icon} theme={theme} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        {sections.length === 0 && trimmed !== "" ? (
+          <p className="library-panel__empty" role="status">
+            No icons match “{trimmed}”. Try a shorter word.
+          </p>
+        ) : null}
+      </div>
+    </aside>
+  );
+}

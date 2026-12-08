@@ -1,0 +1,18 @@
+.drop-ghost {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+  --ghost: var(--ghost-ok);
+}
+
+.drop-ghost[data-ok="false"] {
+  --ghost: var(--ghost-bad);
+}
+
+.drop-ghost polygon {
+  fill: color-mix(in srgb, var(--ghost) var(--ghost-fill-opacity), transparent);
+  stroke: var(--ghost);
+  stroke-width: var(--selection-width);
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}

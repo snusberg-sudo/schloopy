@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useEditor } from "../store/editorStore";
+import { DropGhost, iconDropHandlers } from "./DropGhost";
 import { GridLayer } from "./GridLayer";
 import { zoomAt } from "./viewMath";
 import "./Viewport.css";
@@ -11,8 +12,11 @@ const WHEEL_IDLE_MS = 150;
 
 type PanDrag = { pointerId: number; startX: number; startY: number; panX: number; panY: number };
 
-const isTextEntry = (t: EventTarget | null): boolean =>
-  t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+/** Elements that use Space themselves: typing, or activating a focused control. */
+const SPACE_OWNERS = "button, a[href], [role='button'], summary, select, input, textarea, [contenteditable]:not([contenteditable='false'])";
+
+const ownsSpace = (t: EventTarget | null): boolean =>
+  t instanceof HTMLElement && (t.isContentEditable || t.closest(SPACE_OWNERS) !== null);
 
 /** The full-bleed canvas: pan (space+drag or middle-drag), wheel zoom around the cursor, and the grid. */
 export function Viewport({ children }: { children?: ReactNode }) {
@@ -27,14 +31,14 @@ export function Viewport({ children }: { children?: ReactNode }) {
   const [panning, setPanning] = useState(false);
   const spaceRef = useRef(false);
 
-  // Space held = pan mode. Ignored while typing; prevented so the page doesn't scroll.
+  // Space held = pan mode. Ignored while typing or on a focused control; prevented so the page doesn't scroll.
   useEffect(() => {
     const setSpace = (down: boolean) => {
       spaceRef.current = down;
       setSpaceDown(down);
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code !== "Space" || isTextEntry(e.target)) return;
+      if (e.code !== "Space" || ownsSpace(e.target)) return;
       e.preventDefault();
       setSpace(true);
     };
@@ -124,6 +128,7 @@ export function Viewport({ children }: { children?: ReactNode }) {
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
       onPointerCancel={onPointerEnd}
+      {...iconDropHandlers}
       onMouseDown={(e) => {
         // Stops middle-click autoscroll.
         if (e.button === 1) e.preventDefault();
@@ -138,6 +143,7 @@ export function Viewport({ children }: { children?: ReactNode }) {
         style={{ transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})` }}
       >
         {children}
+        <DropGhost />
       </div>
     </div>
   );

@@ -1,0 +1,112 @@
+/* Floating left panel, inset from the window edges; the canvas stays full-bleed beneath it.
+   It starts below the 48px toolbar row (inset + toolbar + inset). */
+.library-panel {
+  position: absolute;
+  top: calc(var(--space-3) * 2 + 48px);
+  bottom: var(--space-3);
+  left: var(--space-3);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: var(--panel-width-left);
+  padding: var(--space-3);
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: var(--panel-radius);
+}
+
+.library-panel__search {
+  flex: none;
+  width: 100%;
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  color: var(--ink);
+  background: var(--surface-sunken);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--control-radius);
+  font: inherit;
+}
+
+.library-panel__search::placeholder {
+  color: var(--muted);
+}
+
+.library-panel__search:focus {
+  border-color: var(--ink);
+}
+
+.library-panel__scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  /* Room for the focus ring of items at the edge. */
+  margin: calc(var(--space-1) * -1);
+  padding: var(--space-1);
+  overflow-y: auto;
+}
+
+.library-section__title {
+  margin: 0 0 var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-ui);
+}
+
+.library-section__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.library-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: var(--control-height);
+  padding: var(--space-1);
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: var(--control-radius);
+  font: inherit;
+  cursor: grab;
+}
+
+.library-item:hover {
+  background: var(--surface-sunken);
+}
+
+.library-item__name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  line-height: var(--leading-ui);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The figure fills the host's width at its own 5:4 ratio; the pointer belongs to the button. */
+.icon-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  pointer-events: none;
+}
+
+.library-panel__empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-base);
+}

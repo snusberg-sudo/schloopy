@@ -25,7 +25,7 @@ export function FigurePlaceholder({ iconId, box }: { iconId: string; box: Box })
  * drawn into the host. The figure's own value is remembered and restored when
  * the host stops being inert.
  */
-function useInertFocus(hostRef: RefObject<HTMLDivElement | null>, inert: boolean): void {
+export function useInertFocus(hostRef: RefObject<HTMLDivElement | null>, inert: boolean): void {
   const natural = useRef<string | null>(null);
   useLayoutEffect(() => {
     const host = hostRef.current;

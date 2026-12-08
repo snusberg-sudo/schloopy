@@ -45,3 +45,50 @@ describe("Viewport interacting flag", () => {
     expect(interacting()).toBe(false);
   });
 });
+
+describe("Viewport Space pan", () => {
+  /** keydown(Space) on `target`; returns whether the page's default was prevented. */
+  const pressSpace = (target: Element | Window): boolean => !fireEvent.keyDown(target, { code: "Space", key: " " });
+
+  afterEach(() => {
+    fireEvent.keyUp(window, { code: "Space", key: " " });
+  });
+
+  it("starts pan mode and prevents scrolling when nothing owns Space", () => {
+    expect(pressSpace(document.body)).toBe(true);
+    expect(screen.getByTestId("canvas").dataset.cursor).toBe("grab");
+  });
+
+  it.each([
+    ["button", () => document.createElement("button")],
+    ["link", () => Object.assign(document.createElement("a"), { href: "#x" })],
+    ["role=button", () => Object.assign(document.createElement("div"), { role: "button" })],
+    ["summary", () => document.createElement("summary")],
+    ["select", () => document.createElement("select")],
+    ["input", () => document.createElement("input")],
+    ["textarea", () => document.createElement("textarea")],
+    [
+      "contenteditable",
+      () => {
+        const el = document.createElement("div");
+        el.setAttribute("contenteditable", "true");
+        return el;
+      },
+    ],
+    [
+      "a child of a button",
+      () => {
+        const b = document.createElement("button");
+        b.append(document.createElement("span"));
+        return b;
+      },
+    ],
+  ])("leaves Space to a focused %s", (_name, make) => {
+    const el = make();
+    document.body.append(el);
+    const target = el.firstElementChild ?? el;
+    expect(pressSpace(target)).toBe(false);
+    expect(screen.getByTestId("canvas").dataset.cursor).toBeUndefined();
+    el.remove();
+  });
+});
