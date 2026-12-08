@@ -13,7 +13,7 @@
 import { chromium, webkit, type Browser, type Page } from "@playwright/test";
 import type { FrameStats } from "./perf";
 
-const BASE = `${process.env.SPIKE_BASE ?? "http://localhost:5173"}/spike/perf.html`;
+const BASE = `${process.env.SPIKE_BASE ?? "http://127.0.0.1:5317"}/spike/perf.html`;
 const VIEWPORT = { width: 1440, height: 900 };
 const SCENARIO_MS = 5000;
 const SETTLE_MS = 1500;

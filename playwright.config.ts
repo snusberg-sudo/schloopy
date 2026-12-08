@@ -5,10 +5,10 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   reporter: "list",
-  use: { baseURL: "http://localhost:5173" },
+  use: { baseURL: "http://127.0.0.1:5317" },
   webServer: {
     command: "npm run dev",
-    url: "http://localhost:5173",
+    url: "http://127.0.0.1:5317",
     reuseExistingServer: !process.env.CI,
   },
   projects: [

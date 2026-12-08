@@ -26,7 +26,7 @@ import { join } from "node:path";
 import { chromium, webkit, type Browser, type BrowserType, type Page } from "@playwright/test";
 import { PERF_POLICY } from "../src/canvas/perfPolicy";
 
-const BASE = `${process.env.SPIKE_BASE ?? "http://localhost:5173"}/`;
+const BASE = `${process.env.SPIKE_BASE ?? "http://127.0.0.1:5317"}/`;
 const VIEWPORT = { width: 1440, height: 900 };
 const NOTCH_GAP_MS = 30;
 const SETTLE_WAIT_MS = 1000;
