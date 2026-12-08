@@ -42,6 +42,72 @@ const SLIDER_KEYS = new Set([
   "PageDown",
 ]);
 
+function useDraftField(value: string, onCommit: (next: string) => void) {
+  const [draft, setDraft] = useState(value);
+  const draftRef = useRef(value);
+  const valueRef = useRef(value);
+  const onCommitRef = useRef(onCommit);
+  const settledRef = useRef(true);
+  const skipBlurRef = useRef(false);
+
+  valueRef.current = value;
+  onCommitRef.current = onCommit;
+
+  useEffect(() => {
+    draftRef.current = value;
+    settledRef.current = true;
+    setDraft(value);
+  }, [value]);
+
+  const commit = () => {
+    if (settledRef.current) return;
+    settledRef.current = true;
+    if (draftRef.current !== valueRef.current) {
+      onCommitRef.current(draftRef.current);
+    }
+  };
+
+  // Commit any dirty, non-escaped draft if the field unmounts before blur (e.g. clicking another canvas item).
+  useEffect(
+    () => () => {
+      if (!settledRef.current && draftRef.current !== valueRef.current) {
+        onCommitRef.current(draftRef.current);
+      }
+    },
+    [],
+  );
+
+  const onChange = (next: string) => {
+    draftRef.current = next;
+    settledRef.current = false;
+    setDraft(next);
+  };
+
+  const commitAndBlur = (el: HTMLElement) => {
+    skipBlurRef.current = true;
+    commit();
+    el.blur();
+  };
+
+  const revertAndBlur = (el: HTMLElement) => {
+    skipBlurRef.current = true;
+    settledRef.current = true;
+    draftRef.current = valueRef.current;
+    setDraft(valueRef.current);
+    el.blur();
+  };
+
+  const onBlur = () => {
+    if (skipBlurRef.current) {
+      skipBlurRef.current = false;
+      return;
+    }
+    commit();
+  };
+
+  return { draft, onChange, commitAndBlur, revertAndBlur, onBlur };
+}
+
 function DraftInput({
   id,
   label,
@@ -55,40 +121,16 @@ function DraftInput({
   placeholder?: string;
   onCommit: (next: string) => void;
 }) {
-  const [draft, setDraft] = useState(value);
-  const draftRef = useRef(value);
-  const skipBlurRef = useRef(false);
-
-  useEffect(() => {
-    draftRef.current = value;
-    setDraft(value);
-  }, [value]);
-
-  const commit = () => {
-    if (draftRef.current !== value) onCommit(draftRef.current);
-  };
+  const { draft, onChange, commitAndBlur, revertAndBlur, onBlur } = useDraftField(value, onCommit);
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {
       e.preventDefault();
-      skipBlurRef.current = true;
-      commit();
-      e.currentTarget.blur();
+      commitAndBlur(e.currentTarget);
     } else if (e.key === "Escape") {
       e.preventDefault();
-      skipBlurRef.current = true;
-      draftRef.current = value;
-      setDraft(value);
-      e.currentTarget.blur();
+      revertAndBlur(e.currentTarget);
     }
-  };
-
-  const onBlur = () => {
-    if (skipBlurRef.current) {
-      skipBlurRef.current = false;
-      return;
-    }
-    commit();
   };
 
   return (
@@ -102,10 +144,7 @@ function DraftInput({
         type="text"
         value={draft}
         placeholder={placeholder}
-        onChange={(e) => {
-          draftRef.current = e.target.value;
-          setDraft(e.target.value);
-        }}
+        onChange={(e) => onChange(e.target.value)}
         onKeyDown={onKeyDown}
         onBlur={onBlur}
       />
@@ -126,40 +165,16 @@ function DraftTextarea({
   placeholder?: string;
   onCommit: (next: string) => void;
 }) {
-  const [draft, setDraft] = useState(value);
-  const draftRef = useRef(value);
-  const skipBlurRef = useRef(false);
-
-  useEffect(() => {
-    draftRef.current = value;
-    setDraft(value);
-  }, [value]);
-
-  const commit = () => {
-    if (draftRef.current !== value) onCommit(draftRef.current);
-  };
+  const { draft, onChange, commitAndBlur, revertAndBlur, onBlur } = useDraftField(value, onCommit);
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
-      skipBlurRef.current = true;
-      commit();
-      e.currentTarget.blur();
+      commitAndBlur(e.currentTarget);
     } else if (e.key === "Escape") {
       e.preventDefault();
-      skipBlurRef.current = true;
-      draftRef.current = value;
-      setDraft(value);
-      e.currentTarget.blur();
+      revertAndBlur(e.currentTarget);
     }
-  };
-
-  const onBlur = () => {
-    if (skipBlurRef.current) {
-      skipBlurRef.current = false;
-      return;
-    }
-    commit();
   };
 
   return (
@@ -173,10 +188,7 @@ function DraftTextarea({
         rows={3}
         value={draft}
         placeholder={placeholder}
-        onChange={(e) => {
-          draftRef.current = e.target.value;
-          setDraft(e.target.value);
-        }}
+        onChange={(e) => onChange(e.target.value)}
         onKeyDown={onKeyDown}
         onBlur={onBlur}
       />

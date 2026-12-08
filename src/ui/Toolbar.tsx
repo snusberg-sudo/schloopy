@@ -192,6 +192,8 @@ function DropdownMenu({
   const wrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const onOpenChangeRef = useRef(onOpenChange);
+  onOpenChangeRef.current = onOpenChange;
 
   useEffect(() => {
     if (!open) return;
@@ -204,13 +206,13 @@ function DropdownMenu({
 
     const onPointerDown = (e: PointerEvent) => {
       if (e.target instanceof Node && wrapRef.current?.contains(e.target)) return;
-      onOpenChange(false);
+      onOpenChangeRef.current(false);
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
-        onOpenChange(false);
+        onOpenChangeRef.current(false);
         triggerRef.current?.focus();
       }
     };
@@ -220,7 +222,7 @@ function DropdownMenu({
       document.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("keydown", onKeyDown, true);
     };
-  }, [open, onOpenChange]);
+  }, [open]);
 
   const onMenuKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     const items = [
@@ -232,15 +234,19 @@ function DropdownMenu({
     const idx = items.indexOf(document.activeElement as HTMLElement);
     if (e.key === "ArrowDown") {
       e.preventDefault();
+      e.stopPropagation();
       items[(idx + 1 + items.length) % items.length]?.focus();
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
+      e.stopPropagation();
       items[(idx - 1 + items.length) % items.length]?.focus();
     } else if (e.key === "Home") {
       e.preventDefault();
+      e.stopPropagation();
       items[0]?.focus();
     } else if (e.key === "End") {
       e.preventDefault();
+      e.stopPropagation();
       items[items.length - 1]?.focus();
     }
   };

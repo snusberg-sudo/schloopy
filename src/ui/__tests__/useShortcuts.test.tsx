@@ -290,4 +290,18 @@ describe("useShortcuts", () => {
       range.remove();
     }
   });
+
+  it("ignores keydown events already handled via preventDefault()", () => {
+    const button = document.querySelector("[data-testid='button']")!;
+    const prevent = (ev: Event) => ev.preventDefault();
+    button.addEventListener("keydown", prevent);
+    try {
+      press("ArrowDown", {}, button);
+      expect(tileOf(id)).toEqual({ x: 3, y: 3 });
+      press("Delete", {}, button);
+      expect(nodes()).toHaveLength(1);
+    } finally {
+      button.removeEventListener("keydown", prevent);
+    }
+  });
 });

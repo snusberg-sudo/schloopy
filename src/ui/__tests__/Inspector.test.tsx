@@ -145,6 +145,41 @@ describe("Inspector for a node", () => {
     expect(editor().history.present.nodes[0]!.play).toBe(true);
     expect(editor().history.past).toHaveLength(1);
   });
+
+  it("commits uncommitted label and description drafts when selection changes before blur", async () => {
+    const user = userEvent.setup();
+    render(<Inspector />);
+
+    // Edit Label without blurring, then switch selection to n2 (as pointerdown on canvas does).
+    const labelInput = screen.getByLabelText("Label") as HTMLInputElement;
+    await user.clear(labelInput);
+    await user.type(labelInput, "Core gateway");
+    expect(editor().history.present.nodes[0]!.label).toBe("Edge router");
+
+    act(() => editor().select(["n2"]));
+    expect(editor().history.present.nodes[0]!.label).toBe("Core gateway");
+    expect(editor().history.past).toHaveLength(1);
+
+    // Select n1 again, edit Description without blurring, then clear selection.
+    act(() => editor().select(["n1"]));
+    const descArea = screen.getByLabelText("Description") as HTMLTextAreaElement;
+    await user.click(descArea);
+    await user.keyboard("{End}{Enter}Port 443");
+
+    act(() => editor().clearSelection());
+    expect(editor().history.present.nodes[0]!.description).toBe("Handles ingress\nPort 443");
+    expect(editor().history.past).toHaveLength(2);
+
+    // Pressing Escape reverts and must NOT commit when selection later changes.
+    act(() => editor().select(["n1"]));
+    const labelAgain = screen.getByLabelText("Label") as HTMLInputElement;
+    await user.click(labelAgain);
+    await user.type(labelAgain, " discarded");
+    await user.keyboard("{Escape}");
+    act(() => editor().select(["n2"]));
+    expect(editor().history.present.nodes[0]!.label).toBe("Core gateway");
+    expect(editor().history.past).toHaveLength(2);
+  });
 });
 
 describe("Inspector for connector, zone and text", () => {

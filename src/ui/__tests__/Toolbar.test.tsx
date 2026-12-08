@@ -1,10 +1,11 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setTitle } from "../../core/commands";
+import { addNode, setTitle } from "../../core/commands";
 import { createDiagram } from "../../core/model";
 import { useEditor } from "../../store/editorStore";
 import { Toolbar } from "../Toolbar";
+import { useShortcuts } from "../useShortcuts";
 import { ZoomControl } from "../ZoomControl";
 
 const editor = () => useEditor.getState();
@@ -115,6 +116,36 @@ describe("Toolbar", () => {
     expect(screen.getByRole("menu", { name: "File" })).toBeTruthy();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("menu", { name: "File" })).toBeNull();
+  });
+
+  it("navigating an open Theme menu with ArrowDown/ArrowUp does not move a selected canvas node", async () => {
+    const user = userEvent.setup();
+    let nodeId = "";
+    act(() => {
+      editor().dispatch((d, ctx) => {
+        const added = addNode(d, ctx, { iconId: "hairline/router", tile: { x: 2, y: 2 } })!;
+        nodeId = added.id;
+        return added.diagram;
+      });
+      editor().select([nodeId]);
+    });
+
+    function Host() {
+      useShortcuts();
+      return <Toolbar />;
+    }
+
+    render(<Host />);
+    await user.click(screen.getByRole("button", { name: "Theme" }));
+    expect(document.activeElement).toBe(screen.getByRole("menuitemradio", { name: "Auto" }));
+
+    await user.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(screen.getByRole("menuitemradio", { name: "Light" }));
+    expect(editor().history.present.nodes[0]!.tile).toEqual({ x: 2, y: 2 });
+
+    await user.keyboard("{ArrowUp}");
+    expect(document.activeElement).toBe(screen.getByRole("menuitemradio", { name: "Auto" }));
+    expect(editor().history.present.nodes[0]!.tile).toEqual({ x: 2, y: 2 });
   });
 });
 
