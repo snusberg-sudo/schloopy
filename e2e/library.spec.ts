@@ -39,10 +39,11 @@ test("dragging an icon onto the canvas adds a node; a second on the same spot ad
 });
 
 test("a drop lands the footprint's centre under the pointer", async ({ page }) => {
-  // Pointer at screen (640, 416) is world (11.5, 1.5); minus half the 2x2 footprint, snapped: tile (10, 0).
-  await item(page, "hairline/router").dragTo(canvas(page), { targetPosition: { x: 640, y: 416 } });
+  // Pointer at screen (627, 416) is world (11.40, 1.60); minus half the 2x2 footprint is (10.40, 0.60),
+  // which rounds to tile (10, 1): its centre is within half a tile of the pointer (flooring gave (10, 0)).
+  await item(page, "hairline/router").dragTo(canvas(page), { targetPosition: { x: 627, y: 416 } });
   await expect(nodes(page)).toHaveCount(1);
-  expect(await page.evaluate(() => window.__schloopy!.getDiagram().nodes[0]!.tile)).toEqual({ x: 10, y: 0 });
+  expect(await page.evaluate(() => window.__schloopy!.getDiagram().nodes[0]!.tile)).toEqual({ x: 10, y: 1 });
 });
 
 test("the drop ghost is accent over free ground and danger over a node, and goes after the drop", async ({ page }) => {

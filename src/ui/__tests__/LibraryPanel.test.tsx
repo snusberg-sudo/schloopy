@@ -177,9 +177,13 @@ describe("LibraryPanel placing", () => {
     render(<LibraryPanel />);
     const item = document.querySelector('[data-icon-id="t/router"]')!;
     const data = new Map<string, string>();
-    const dataTransfer = { setData: (t: string, v: string) => data.set(t, v), effectAllowed: "" };
+    const setDragImage = vi.fn();
+    const dataTransfer = { setData: (t: string, v: string) => data.set(t, v), effectAllowed: "", setDragImage };
     fireEvent.dragStart(item, { dataTransfer });
     expect(data.get(ICON_DRAG_TYPE)).toBe("t/router");
+    // The native drag image is replaced by a 1x1 transparent one.
+    expect(setDragImage).toHaveBeenCalledTimes(1);
+    expect(setDragImage.mock.calls[0]![0]).toBeInstanceOf(HTMLImageElement);
     expect(useIconDrag.getState().iconId).toBe("t/router");
     fireEvent.dragEnd(item);
     expect(useIconDrag.getState().iconId).toBeNull();

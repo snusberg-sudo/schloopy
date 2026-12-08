@@ -2,6 +2,7 @@ import { addNode } from "../core/commands";
 import type { Tile } from "../core/geometry";
 import { footprintOf } from "../icons/registry";
 import { useEditor } from "../store/editorStore";
+import { canvasCentre } from "./canvasHost";
 import { dropTile, spiralTiles } from "./placement";
 
 /** Add `iconId` at the first tile `candidates` offers that is free, and select it. False if none is. */
@@ -28,9 +29,8 @@ export function placeIconAt(iconId: string, tile: Tile): boolean {
   return place(iconId, [tile]);
 }
 
-/** Double-click or Enter: the free tile nearest the viewport centre (the canvas is full-bleed). */
+/** Double-click or Enter: the free tile nearest the centre of the canvas element. */
 export function placeIconNearCentre(iconId: string): boolean {
-  const centre = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-  const origin = dropTile(useEditor.getState().view, centre, footprintOf(iconId));
+  const origin = dropTile(useEditor.getState().view, canvasCentre(), footprintOf(iconId));
   return place(iconId, spiralTiles(origin));
 }

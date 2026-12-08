@@ -13,12 +13,17 @@ const SECTIONS: { pack: IconDefinition["pack"]; title: string }[] = [
   { pack: "user", title: "My icons" },
 ];
 
+/** The native drag image is hidden: the canvas shows the footprint ghost instead. Preloaded so Safari honours it. */
+const NO_DRAG_IMAGE = new Image(1, 1);
+NO_DRAG_IMAGE.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
 function LibraryItem({ icon, theme }: { icon: IconDefinition; theme: "light" | "dark" }) {
   const onDragStart = (e: DragEvent<HTMLButtonElement>) => {
     e.dataTransfer.setData(ICON_DRAG_TYPE, icon.id);
     // Firefox needs a standard type to start the drag.
     e.dataTransfer.setData("text/plain", icon.name);
     e.dataTransfer.effectAllowed = "copy";
+    e.dataTransfer.setDragImage(NO_DRAG_IMAGE, 0, 0);
     useIconDrag.getState().start(icon.id);
   };
   return (

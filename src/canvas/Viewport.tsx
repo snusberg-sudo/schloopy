@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useEditor } from "../store/editorStore";
+import { setCanvasHost } from "./canvasHost";
 import { DropGhost, iconDropHandlers } from "./DropGhost";
 import { GridLayer } from "./GridLayer";
 import { zoomAt } from "./viewMath";
@@ -54,6 +55,11 @@ export function Viewport({ children }: { children?: ReactNode }) {
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
     };
+  }, []);
+
+  useEffect(() => {
+    setCanvasHost(ref.current);
+    return () => setCanvasHost(null);
   }, []);
 
   // Wheel zoom needs preventDefault, so it is a native non-passive listener.

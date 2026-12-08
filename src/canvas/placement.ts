@@ -1,17 +1,28 @@
-import { screenToWorld, snapToTile, type Size, type Tile } from "../core/geometry";
+import { screenToWorld, type Size, type Tile } from "../core/geometry";
 import { clientToScreen, type View } from "./viewMath";
 
 /** The farthest ring (in tiles) searched for a free tile around the viewport centre. */
 export const MAX_FREE_TILE_RADIUS = 50;
 
+/** Nearest whole tile per axis (`|| 0` keeps -0 out of tile coordinates). */
+const roundToTile = (p: Tile): Tile => ({ x: Math.round(p.x) || 0, y: Math.round(p.y) || 0 });
+
 /**
  * The tile a footprint of `size` lands on when its centre is at `local`
- * (viewport-relative client px): the world point minus half the footprint, snapped.
+ * (viewport-relative client px): the world point minus half the footprint, rounded
+ * so the footprint centre ends up within half a tile of the pointer.
  * The drop ghost and the drop itself share this rule.
  */
 export function dropTile(view: View, local: { x: number; y: number }, size: Size): Tile {
   const world = screenToWorld(clientToScreen(view, local));
-  return snapToTile({ x: world.x - size.w / 2, y: world.y - size.h / 2 });
+  return roundToTile({ x: world.x - size.w / 2, y: world.y - size.h / 2 });
+}
+
+/** Whole tiles the pointer has travelled from `from` to `to` (viewport-relative client px), rounded. */
+export function moveDelta(view: View, from: { x: number; y: number }, to: { x: number; y: number }): Tile {
+  const a = screenToWorld(clientToScreen(view, from));
+  const b = screenToWorld(clientToScreen(view, to));
+  return roundToTile({ x: b.x - a.x, y: b.y - a.y });
 }
 
 /**
