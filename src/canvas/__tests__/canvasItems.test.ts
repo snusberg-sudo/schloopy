@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createDiagram, type Diagram } from "../../core/model";
-import { canvasItems, itemAtTarget, itemsInRect } from "../canvasItems";
+import { canvasItems, canvasItemsForIds, itemAtTarget, itemsInRect } from "../canvasItems";
 
 // Unknown icons take the default 2x2 footprint.
 const diagram: Diagram = {
@@ -12,11 +12,31 @@ const diagram: Diagram = {
 };
 
 describe("canvasItems", () => {
-  it("lists every node with its footprint", () => {
-    expect(canvasItems(diagram)).toEqual([
+  it("lists every node, zone, and text label with its footprint", () => {
+    const rich: Diagram = {
+      ...diagram,
+      zones: [{ id: "z", from: { x: 0, y: 0 }, to: { x: 4, y: 3 }, tone: "neutral" }],
+      texts: [{ id: "t", tile: { x: 2, y: 1 }, text: "VPC", size: "m" }],
+    };
+    expect(canvasItems(rich)).toEqual([
       { id: "a", kind: "node", footprint: { tile: { x: 0, y: 0 }, size: { w: 2, h: 2 } } },
       { id: "b", kind: "node", footprint: { tile: { x: 4, y: 0 }, size: { w: 2, h: 2 } } },
+      { id: "z", kind: "zone", footprint: { tile: { x: 0, y: 0 }, size: { w: 4, h: 3 } } },
+      { id: "t", kind: "text", footprint: { tile: { x: 2, y: 1 }, size: { w: 1, h: 1 } } },
     ]);
+  });
+
+  it("canvasItemsForIds returns only the requested items", () => {
+    const rich: Diagram = {
+      ...diagram,
+      zones: [{ id: "z", from: { x: 0, y: 0 }, to: { x: 4, y: 3 }, tone: "neutral" }],
+      texts: [{ id: "t", tile: { x: 2, y: 1 }, text: "VPC", size: "m" }],
+    };
+    expect(canvasItemsForIds(rich, new Set(["z", "t"]))).toEqual([
+      { id: "z", kind: "zone", footprint: { tile: { x: 0, y: 0 }, size: { w: 4, h: 3 } } },
+      { id: "t", kind: "text", footprint: { tile: { x: 2, y: 1 }, size: { w: 1, h: 1 } } },
+    ]);
+    expect(canvasItemsForIds(rich, new Set())).toEqual([]);
   });
 });
 
@@ -43,6 +63,17 @@ describe("itemsInRect", () => {
     // Overlaps a's diamond (top corner at 0,0) but not its centre.
     expect(itemsInRect(diagram, { left: -5, top: -5, right: 5, bottom: 30 })).toEqual([]);
   });
+
+  it("includes zones and text labels whose centres fall inside", () => {
+    // Zone (0,0)->(4,3) centre is (2, 1.5) -> screen (32, 112); text (2,1) centre is (2.5, 1.5) -> screen (64, 128).
+    const d: Diagram = {
+      ...createDiagram("Test"),
+      zones: [{ id: "z", from: { x: 0, y: 0 }, to: { x: 4, y: 3 }, tone: "neutral" }],
+      texts: [{ id: "t", tile: { x: 2, y: 1 }, text: "VPC", size: "m" }],
+    };
+    expect(itemsInRect(d, { left: 20, top: 100, right: 80, bottom: 140 })).toEqual(["z", "t"]);
+    expect(itemsInRect(d, { left: 20, top: 100, right: 40, bottom: 120 })).toEqual(["z"]);
+  });
 });
 
 describe("itemAtTarget", () => {
@@ -59,5 +90,15 @@ describe("itemAtTarget", () => {
     host.innerHTML = `<svg><path id="v" data-connector-id="c"></path><path id="h" data-connector-hit="c"></path></svg>`;
     expect(itemAtTarget(host.querySelector("#h"))).toEqual({ id: "c", kind: "connector" });
     expect(itemAtTarget(host.querySelector("#v"))).toBeNull();
+  });
+
+  it("finds zones and text labels", () => {
+    const host = document.createElement("div");
+    host.innerHTML = `
+      <div data-zone-id="z"><svg><polygon id="zp"></polygon></svg></div>
+      <div data-text-id="t"><span id="ts">VPC</span></div>
+    `;
+    expect(itemAtTarget(host.querySelector("#zp"))).toEqual({ id: "z", kind: "zone" });
+    expect(itemAtTarget(host.querySelector("#ts"))).toEqual({ id: "t", kind: "text" });
   });
 });

@@ -6,8 +6,10 @@ const DEFAULT_FOOTPRINT: Size = { w: 2, h: 2 };
 
 const icons = new Map<string, IconDefinition>();
 const subscribers = new Set<() => void>();
+let version = 0;
 
 function notify(): void {
+  version += 1;
   for (const cb of [...subscribers]) cb();
 }
 
@@ -51,4 +53,9 @@ export function subscribeIcons(cb: () => void): () => void {
   return () => {
     subscribers.delete(cb);
   };
+}
+
+/** Monotonic version incremented on every registry change, for useSyncExternalStore. */
+export function getIconsVersion(): number {
+  return version;
 }

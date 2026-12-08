@@ -6,8 +6,11 @@ import { useConnectTool } from "./connectorTool";
 import { DropGhost, iconDropHandlers } from "./DropGhost";
 import { GridLayer } from "./GridLayer";
 import { SelectionOverlay } from "./SelectionOverlay";
+import { useTextTool } from "./TextLayer";
 import { useCanvasPointer } from "./useCanvasPointer";
 import { zoomAt } from "./viewMath";
+import { ZoneMarks } from "./ZoneLayer";
+import { useZoneTool } from "./zoneTool";
 import "./Viewport.css";
 
 /** Zoom factor per wheel notch; deltaY < 0 zooms in, > 0 zooms out. */
@@ -26,6 +29,8 @@ const ownsSpace = (t: EventTarget | null): boolean =>
 /** The full-bleed canvas: pan (space+drag or middle-drag), wheel zoom around the cursor, and the grid. */
 export function Viewport({ children }: { children?: ReactNode }) {
   const view = useEditor((s) => s.view);
+  const mode = useEditor((s) => s.mode);
+  const tool = useEditor((s) => s.tool);
   const setView = useEditor((s) => s.setView);
   const setInteracting = useEditor((s) => s.setInteracting);
 
@@ -94,6 +99,8 @@ export function Viewport({ children }: { children?: ReactNode }) {
 
   const selectDown = useCanvasPointer(() => spaceRef.current);
   const connectDown = useConnectTool(() => spaceRef.current);
+  const zoneDown = useZoneTool(() => spaceRef.current);
+  const textDown = useTextTool(() => spaceRef.current);
 
   const endPan = () => {
     if (!drag.current) return;
@@ -109,6 +116,8 @@ export function Viewport({ children }: { children?: ReactNode }) {
       // Each handler checks the active tool, so only one acts.
       selectDown(e);
       connectDown(e);
+      zoneDown(e);
+      textDown(e);
       return;
     }
     e.preventDefault();
@@ -143,6 +152,7 @@ export function Viewport({ children }: { children?: ReactNode }) {
       className="viewport"
       data-testid="canvas"
       data-cursor={cursor}
+      data-tool={mode === "edit" ? tool : undefined}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
@@ -164,6 +174,7 @@ export function Viewport({ children }: { children?: ReactNode }) {
         {children}
         <SelectionOverlay />
         <ConnectorMarks />
+        <ZoneMarks />
         <DropGhost />
       </div>
     </div>

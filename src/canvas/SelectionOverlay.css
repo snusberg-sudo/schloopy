@@ -1,37 +1,20 @@
 /* Canvas construction marks: accent only, 1.5px non-scaling strokes. */
-.selection-footprint,
-.move-ghost,
 .marquee {
   position: absolute;
-  overflow: visible;
-  pointer-events: none;
-}
-
-.marquee {
   top: 0;
   left: 0;
+  overflow: visible;
+  pointer-events: none;
 }
 
 .selection-footprint polygon {
   fill: none;
   stroke: var(--selection-stroke);
-  stroke-width: var(--selection-width);
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
 }
 
-.move-ghost {
-  --ghost: var(--ghost-ok);
-}
-
-.move-ghost[data-ok="false"] {
-  --ghost: var(--ghost-bad);
-}
-
-.move-ghost polygon,
 .marquee rect {
-  fill: color-mix(in srgb, var(--ghost, var(--selection-stroke)) var(--ghost-fill-opacity), transparent);
-  stroke: var(--ghost, var(--selection-stroke));
+  fill: color-mix(in srgb, var(--selection-stroke) var(--ghost-fill-opacity), transparent);
+  stroke: var(--selection-stroke);
   stroke-width: var(--selection-width);
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;

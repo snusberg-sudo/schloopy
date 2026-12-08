@@ -1,28 +1,11 @@
-import type { Footprint } from "../core/geometry";
+import { useMemo, useSyncExternalStore } from "react";
+import { getIconsVersion, subscribeIcons } from "../icons/registry";
 import { useEditor } from "../store/editorStore";
-import { canvasItems } from "./canvasItems";
-import { hitDiamond } from "./nodePlacement";
+import { canvasItemsForIds, zoneFootprint } from "./canvasItems";
+import { FootprintDiamond } from "./FootprintDiamond";
 import { useGesture } from "./useCanvasPointer";
+import { useZoneGesture } from "./zoneTool";
 import "./SelectionOverlay.css";
-
-type DiamondProps = { footprint: Footprint; className: string; testId: string; ok?: boolean };
-
-function Diamond({ footprint, className, ok, testId }: DiamondProps) {
-  const d = hitDiamond(footprint);
-  return (
-    <svg
-      className={className}
-      data-testid={testId}
-      data-ok={ok}
-      data-tile={`${footprint.tile.x},${footprint.tile.y}`}
-      aria-hidden="true"
-      style={{ left: d.left, top: d.top, width: d.width, height: d.height }}
-      viewBox={`0 0 ${d.width} ${d.height}`}
-    >
-      <polygon points={d.points} />
-    </svg>
-  );
-}
 
 /**
  * Canvas construction marks for selecting and moving: the selected footprints, the
@@ -34,33 +17,49 @@ export function SelectionOverlay() {
   const selection = useEditor((s) => s.selection);
   const diagram = useEditor((s) => s.history.present);
   const gesture = useGesture((s) => s.gesture);
+  const resize = useZoneGesture((s) => s.resize);
+  const iconsVersion = useSyncExternalStore(subscribeIcons, getIconsVersion);
+
+  const selectedItems = useMemo(() => {
+    void iconsVersion;
+    if (mode !== "edit" || selection.length === 0) return [];
+    return canvasItemsForIds(diagram, new Set(selection));
+  }, [mode, diagram, selection, iconsVersion]);
+
+  const movingItems = useMemo(() => {
+    void iconsVersion;
+    if (mode !== "edit" || gesture?.kind !== "move" || gesture.ids.length === 0) return [];
+    return canvasItemsForIds(diagram, new Set(gesture.ids));
+  }, [mode, diagram, gesture, iconsVersion]);
+
   if (mode !== "edit") return null;
 
-  const items = canvasItems(diagram);
-  const selected = new Set(selection);
-  const moving = gesture?.kind === "move" ? new Set(gesture.ids) : null;
   return (
     <>
-      {items
-        .filter((i) => selected.has(i.id))
-        .map((i) => (
-          <Diamond key={i.id} footprint={i.footprint} className="selection-footprint" testId="selection-footprint" />
-        ))}
+      {selectedItems.map((i) => {
+        const footprint = resize && resize.zoneId === i.id ? zoneFootprint(resize.bounds) : i.footprint;
+        return (
+          <FootprintDiamond
+            key={i.id}
+            footprint={footprint}
+            className="selection-footprint"
+            testId="selection-footprint"
+          />
+        );
+      })}
       {gesture?.kind === "move" &&
-        items
-          .filter((i) => moving?.has(i.id))
-          .map((i) => (
-            <Diamond
-              key={i.id}
-              footprint={{
-                ...i.footprint,
-                tile: { x: i.footprint.tile.x + gesture.delta.x, y: i.footprint.tile.y + gesture.delta.y },
-              }}
-              className="move-ghost"
-              ok={gesture.ok}
-              testId="move-ghost"
-            />
-          ))}
+        movingItems.map((i) => (
+          <FootprintDiamond
+            key={i.id}
+            footprint={{
+              ...i.footprint,
+              tile: { x: i.footprint.tile.x + gesture.delta.x, y: i.footprint.tile.y + gesture.delta.y },
+            }}
+            className="footprint-diamond--ghost move-ghost"
+            ok={gesture.ok}
+            testId="move-ghost"
+          />
+        ))}
       {gesture?.kind === "marquee" && (
         <svg className="marquee" data-testid="marquee" aria-hidden="true" width="1" height="1">
           <rect

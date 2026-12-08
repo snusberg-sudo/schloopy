@@ -2,9 +2,8 @@ import type { DragEvent } from "react";
 import { addNode } from "../core/commands";
 import { footprintOf } from "../icons/registry";
 import { useEditor } from "../store/editorStore";
-import "./DropGhost.css";
+import { FootprintDiamond } from "./FootprintDiamond";
 import { ICON_DRAG_TYPE, useIconDrag } from "./iconDrag";
-import { hitDiamond } from "./nodePlacement";
 import { placeIconAt } from "./placeIcon";
 import { dropTile } from "./placement";
 
@@ -54,20 +53,14 @@ export function DropGhost() {
   if (!iconId || !tile || mode !== "edit") return null;
 
   const size = footprintOf(iconId);
-  const diamond = hitDiamond({ tile, size });
   // The same refusal rule as the drop itself.
   const fits = addNode(diagram, { footprintOf }, { iconId, tile }) !== null;
   return (
-    <svg
-      className="drop-ghost"
-      data-testid="drop-ghost"
-      data-ok={fits}
-      data-tile={`${tile.x},${tile.y}`}
-      aria-hidden="true"
-      style={{ left: diamond.left, top: diamond.top, width: diamond.width, height: diamond.height }}
-      viewBox={`0 0 ${diamond.width} ${diamond.height}`}
-    >
-      <polygon points={diamond.points} />
-    </svg>
+    <FootprintDiamond
+      footprint={{ tile, size }}
+      className="footprint-diamond--ghost drop-ghost"
+      testId="drop-ghost"
+      ok={fits}
+    />
   );
 }

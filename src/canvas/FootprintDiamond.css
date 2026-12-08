@@ -1,0 +1,25 @@
+/* Shared projected footprint diamond overlay (drop ghost, move ghost, selection outline, zone preview). */
+.footprint-diamond {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.footprint-diamond polygon {
+  stroke-width: var(--selection-width);
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.footprint-diamond--ghost {
+  --ghost: var(--ghost-ok);
+}
+
+.footprint-diamond--ghost[data-ok="false"] {
+  --ghost: var(--ghost-bad);
+}
+
+.footprint-diamond--ghost polygon {
+  fill: color-mix(in srgb, var(--ghost) var(--ghost-fill-opacity), transparent);
+  stroke: var(--ghost);
+}

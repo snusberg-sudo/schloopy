@@ -7,6 +7,7 @@ import { useEditor } from "../store/editorStore";
 import { itemAtTarget, itemsInRect } from "./canvasItems";
 import { addWaypointAtPointer, isConnectorDoubleClick } from "./connectorTool";
 import { moveDelta } from "./placement";
+import { isTextDoubleClick, startTextEdit } from "./TextLayer";
 import { clientToScreen } from "./viewMath";
 
 /** Client px the pointer must travel before a press becomes a drag. */
@@ -53,6 +54,29 @@ export function useCanvasPointer(isPanHeld: () => boolean) {
       const connectorId = item?.kind === "connector" && !additive ? item.id : null;
       if (isConnectorDoubleClick(connectorId, e) && connectorId) {
         addWaypointAtPointer(connectorId, e);
+        return;
+      }
+      // Pressing a text label twice enters inline editing on release (after mousedown has settled focus).
+      const textId = item?.kind === "text" && !additive ? item.id : null;
+      if (isTextDoubleClick(textId, e) && textId) {
+        editor.select([textId]);
+        const pointerId = e.pointerId;
+        const onUp = (ev: PointerEvent) => {
+          if (ev.pointerId !== pointerId) return;
+          cleanup();
+          startTextEdit(textId);
+        };
+        const onCancel = (ev: PointerEvent) => {
+          if (ev.pointerId === pointerId) cleanup();
+        };
+        const cleanup = () => {
+          window.removeEventListener("pointerup", onUp);
+          window.removeEventListener("pointercancel", onCancel);
+          stop.current = null;
+        };
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onCancel);
+        stop.current = cleanup;
         return;
       }
 

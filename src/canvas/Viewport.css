@@ -9,6 +9,14 @@
   -webkit-user-select: none;
 }
 
+.viewport[data-tool="zone"] {
+  cursor: crosshair;
+}
+
+.viewport[data-tool="text"] {
+  cursor: text;
+}
+
 .viewport[data-cursor="grab"] {
   cursor: grab;
 }

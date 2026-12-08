@@ -1,0 +1,91 @@
+.zone-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.zone {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.zone__svg {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.zone__shape {
+  fill: var(--zone-fill-neutral);
+  stroke: var(--zone-outline);
+  stroke-width: 1px;
+  stroke-dasharray: 4 4;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: visiblePainted;
+}
+
+.zone[data-tone="accent"] .zone__shape {
+  fill: var(--zone-fill-accent);
+}
+
+.zone[data-selected="true"] .zone__shape {
+  stroke: var(--selection-stroke);
+}
+
+.zone-layer[data-view] .zone__shape {
+  pointer-events: none;
+}
+
+.zone__label {
+  position: absolute;
+  max-width: 24ch;
+  transform: translate(6px, -50%);
+  overflow: hidden;
+  color: var(--muted);
+  font-family: var(--font-canvas);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-ui);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.zone-preview polygon {
+  stroke-dasharray: 4 4;
+}
+
+/* Corner resize handles: accent construction marks, constant screen size via component scale. */
+.zone-handle {
+  position: absolute;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  touch-action: none;
+}
+
+.zone-handle[data-corner="top"],
+.zone-handle[data-corner="bottom"] {
+  cursor: ns-resize;
+}
+
+.zone-handle[data-corner="left"],
+.zone-handle[data-corner="right"] {
+  cursor: ew-resize;
+}
+
+.zone-handle::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  transform: translate(-50%, -50%);
+  border: var(--selection-width) solid var(--selection-stroke);
+  background: var(--ground);
+}

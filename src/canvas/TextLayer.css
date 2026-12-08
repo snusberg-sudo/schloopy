@@ -1,0 +1,54 @@
+.text-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.text-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 2px var(--space-1);
+  color: var(--ink);
+  font-family: var(--font-canvas);
+  font-size: calc(var(--label-m) * 1px);
+  font-weight: var(--weight-medium);
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.text-label[data-size="s"] {
+  font-size: calc(var(--label-s) * 1px);
+}
+
+.text-label[data-size="m"] {
+  font-size: calc(var(--label-m) * 1px);
+}
+
+.text-label[data-size="l"] {
+  font-size: calc(var(--label-l) * 1px);
+}
+
+.text-layer[data-view] .text-label {
+  pointer-events: none;
+}
+
+.text-label__content {
+  display: inline-block;
+}
+
+.text-label__input {
+  display: inline-block;
+  min-width: 4ch;
+  padding: 1px var(--space-1);
+  border: 1px solid var(--selection-stroke);
+  border-radius: 3px;
+  background: var(--ground);
+  color: var(--ink);
+  font: inherit;
+  line-height: inherit;
+  text-align: center;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
