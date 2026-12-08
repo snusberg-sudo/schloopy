@@ -229,3 +229,13 @@ Notes for Task 9 (canvas):
 - `will-change: transform` on hosts softens Chromium's figures after a zoom. Either apply it only in WebKit, or drop and re-add it when a zoom gesture ends so Chromium re-rasters.
 - Idle at fit zoom in WebKit sits near 57 fps with all 200 figures live. `snapshotBelowZoom: 0.5` would lift it to 100 if that matters later. It is not needed for the pan/zoom bar.
 - Snapshot `<img>`s draw strokes thinner than live figures, because `vector-effect: non-scaling-stroke` does not apply inside an image.
+
+## Decisions
+
+Controller rulings, 2026-12-08:
+
+- **(a) Approach A is kept.** It is reopened only if all the fallbacks fail, and with the per-figure layer it clears the bar.
+- **(b) `layerPerFigure: true`.** It is in `PERF_POLICY`, and the canvas gives every figure host `will-change: transform`.
+- **(c) Chromium softness.** About 150 ms after the last wheel or pinch event of a zoom gesture, the canvas drops `will-change` from the figure hosts and restores it on the next frame, so the layers re-raster at the new scale. This happens in every engine, with no browser sniffing.
+- **(d) Pause.** The canvas pauses figures by holding the shared figure rAF loop, as the spike does, not through `play`, because Phosphor and Slow animate without `play`. The canvas's own loops use the native `requestAnimationFrame`.
+- **(e) Idle at fit zoom.** WebKit's idle @fit rate of about 57 fps is accepted, because the bar is set on pan and zoom. `snapshotBelowZoom` stays `null`.
