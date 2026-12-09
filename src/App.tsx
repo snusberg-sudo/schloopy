@@ -1,13 +1,16 @@
-import { useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import "./App.css";
 import { ConnectorLayer } from "./canvas/ConnectorLayer";
 import { NodeLayer } from "./canvas/NodeLayer";
 import { TextLayer } from "./canvas/TextLayer";
 import { Viewport } from "./canvas/Viewport";
 import { ZoneLayer } from "./canvas/ZoneLayer";
+import { startPersistence } from "./persistence/persistenceStore";
+import { DiagramList } from "./ui/DiagramList";
 import { Inspector } from "./ui/Inspector";
 import { LibraryPanel } from "./ui/LibraryPanel";
 import { NodePopover } from "./ui/NodePopover";
+import { StorageBanner } from "./ui/StorageBanner";
 import { Toolbar } from "./ui/Toolbar";
 import { useResolvedTheme } from "./ui/useResolvedTheme";
 import { useShortcuts } from "./ui/useShortcuts";
@@ -16,6 +19,7 @@ import { ZoomControl } from "./ui/ZoomControl";
 export default function App() {
   const theme = useResolvedTheme();
   useShortcuts();
+  useEffect(() => startPersistence(), []);
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
@@ -29,7 +33,9 @@ export default function App() {
         <TextLayer />
       </Viewport>
       <Toolbar />
+      <StorageBanner />
       <LibraryPanel />
+      <DiagramList />
       <Inspector />
       <ZoomControl />
       <NodePopover />

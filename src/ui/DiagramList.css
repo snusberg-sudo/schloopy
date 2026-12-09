@@ -1,0 +1,258 @@
+/* Floating left sidebar drawer for managing local diagrams. Panels use borders, never --shadow-pop. */
+.diagram-list {
+  position: absolute;
+  top: calc(var(--space-3) * 2 + var(--toolbar-height));
+  bottom: var(--space-3);
+  left: var(--space-3);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: var(--panel-width-left);
+  padding: var(--space-3);
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: var(--panel-radius);
+}
+
+.diagram-list__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.diagram-list__heading {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-ui);
+}
+
+.diagram-list__new-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 100%;
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--control-radius);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.diagram-list__new-btn:hover {
+  background: var(--surface-sunken);
+}
+
+.diagram-list__scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: 0;
+  margin: 0 calc(var(--space-1) * -1);
+  padding: var(--space-1);
+  list-style: none;
+  overflow-y: auto;
+}
+
+.diagram-list__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-height);
+  border-radius: var(--control-radius);
+}
+
+.diagram-list__row[data-active="true"] {
+  background: var(--surface-sunken);
+}
+
+.diagram-list__item-btn {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: var(--control-radius);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.diagram-list__row[data-active="true"] .diagram-list__item-btn {
+  font-weight: var(--weight-medium);
+}
+
+.diagram-list__item-btn:hover {
+  background: var(--surface-sunken);
+}
+
+.diagram-list__item-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.diagram-list__rename-input {
+  flex: 1;
+  min-width: 0;
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  color: var(--ink);
+  background: var(--surface-sunken);
+  border: 1px solid var(--ink);
+  border-radius: var(--control-radius);
+  font: inherit;
+}
+
+.diagram-list__more-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--control-height);
+  height: var(--control-height);
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--control-radius);
+  font: inherit;
+  cursor: pointer;
+}
+
+.diagram-list__more-btn:hover,
+.diagram-list__more-btn[aria-expanded="true"] {
+  color: var(--ink);
+  background: var(--surface-sunken);
+}
+
+/* Row action menu: floating popup uses --shadow-pop. */
+.diagram-list__menu {
+  position: fixed;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  min-width: 156px;
+  padding: var(--space-1);
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--shadow-pop);
+}
+
+.diagram-list__menu-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: var(--control-radius);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.diagram-list__menu-item:hover {
+  background: var(--surface-sunken);
+}
+
+.diagram-list__menu-item--danger {
+  color: var(--danger);
+}
+
+/* Confirmation dialog: modal surface uses --shadow-pop; destructive confirm is outline with --danger text. */
+.diagram-dialog__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: color-mix(in srgb, var(--ink) 24%, transparent);
+}
+
+.diagram-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: min(360px, 100%);
+  padding: var(--space-4);
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--shadow-pop);
+}
+
+.diagram-dialog__title {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-ui);
+}
+
+.diagram-dialog__body {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-base);
+  line-height: var(--leading-ui);
+  word-break: break-word;
+}
+
+.diagram-dialog__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.diagram-dialog__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--control-radius);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.diagram-dialog__btn:hover {
+  background: var(--surface-sunken);
+}
+
+.diagram-dialog__btn--ghost {
+  border-color: transparent;
+}
+
+.diagram-dialog__btn--danger {
+  color: var(--danger);
+  background: transparent;
+  border-color: var(--line-strong);
+}
+
+.diagram-dialog__btn--danger:hover {
+  background: var(--surface-sunken);
+}

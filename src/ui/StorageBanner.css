@@ -1,0 +1,53 @@
+/* Persistent status banners below the floating toolbar. Panels/banners use borders, never --shadow-pop. */
+.storage-banners {
+  position: absolute;
+  top: calc(var(--space-3) * 2 + var(--toolbar-height));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: calc(100% - var(--space-3) * 2);
+  pointer-events: none;
+}
+
+.storage-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  color: var(--ink);
+  background: var(--panel-bg);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--panel-radius);
+  font-size: var(--text-base);
+  line-height: var(--leading-ui);
+  pointer-events: auto;
+}
+
+.storage-banner__text {
+  margin: 0;
+}
+
+.storage-banner__action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--control-radius);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.storage-banner__action:hover {
+  background: var(--surface-sunken);
+}

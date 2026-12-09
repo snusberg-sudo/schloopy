@@ -8,6 +8,7 @@ import {
 import { setSettings, setTitle } from "../core/commands";
 import { canRedo, canUndo } from "../core/history";
 import type { Diagram } from "../core/model";
+import { usePersistence } from "../persistence/persistenceStore";
 import { useEditor, type Tool } from "../store/editorStore";
 import "./Toolbar.css";
 
@@ -283,6 +284,9 @@ export function Toolbar() {
   const undo = useEditor((s) => s.undo);
   const redo = useEditor((s) => s.redo);
   const dispatch = useEditor((s) => s.dispatch);
+  const drawerOpen = usePersistence((s) => s.drawerOpen);
+  const toggleDrawer = usePersistence((s) => s.toggleDrawer);
+  const setDrawerOpen = usePersistence((s) => s.setDrawerOpen);
 
   const [openMenu, setOpenMenu] = useState<"theme" | "file" | null>(null);
   const diagram = history.present;
@@ -290,7 +294,8 @@ export function Toolbar() {
 
   useEffect(() => {
     if (!editing && openMenu === "file") setOpenMenu(null);
-  }, [editing, openMenu]);
+    if (!editing && drawerOpen) setDrawerOpen(false);
+  }, [editing, openMenu, drawerOpen, setDrawerOpen]);
 
   return (
     <header className="toolbar" role="toolbar" aria-label="Diagram toolbar" data-mode={mode}>
@@ -300,8 +305,15 @@ export function Toolbar() {
             type="button"
             className="toolbar__btn toolbar__icon-btn"
             aria-label="Diagrams"
+            aria-controls="diagram-list"
+            aria-expanded={drawerOpen}
+            aria-pressed={drawerOpen}
             title="Diagrams"
             data-testid="diagrams-button"
+            onClick={() => {
+              setOpenMenu(null);
+              toggleDrawer();
+            }}
           >
             {ICONS.diagrams}
           </button>
