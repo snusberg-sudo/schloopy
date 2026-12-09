@@ -9,9 +9,11 @@ import {
 import { setSettings, setTitle } from "../core/commands";
 import { canRedo, canUndo } from "../core/history";
 import type { Diagram } from "../core/model";
+import { mergeFileIcons } from "../icons/myIcons";
 import { diagramToBlob, fileName, readDiagramFile, triggerBlobDownload } from "../persistence/files";
 import { usePersistence } from "../persistence/persistenceStore";
 import { useEditor, type Tool } from "../store/editorStore";
+import { importSvgFromFile } from "./importSvgAction";
 import { useToast } from "./toastStore";
 import "./Toolbar.css";
 
@@ -23,7 +25,7 @@ const THEME_OPTIONS: { value: ThemeChoice; label: string }[] = [
   { value: "dark", label: "Dark" },
 ];
 
-const DISABLED_FILE_ITEMS = ["Export image", "Import SVG"] as const;
+const DISABLED_FILE_ITEMS = ["Export image"] as const;
 
 function Icon({ children }: { children: ReactNode }) {
   return (
@@ -292,7 +294,9 @@ export function Toolbar() {
   const setDrawerOpen = usePersistence((s) => s.setDrawerOpen);
 
   const [openMenu, setOpenMenu] = useState<"theme" | "file" | null>(null);
+  const [svgInputKey, setSvgInputKey] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const svgInputRef = useRef<HTMLInputElement>(null);
   const diagram = history.present;
   const editing = mode === "edit";
 
@@ -313,6 +317,18 @@ export function Toolbar() {
   const handleOpenFileClick = () => {
     setOpenMenu(null);
     fileInputRef.current?.click();
+  };
+
+  const handleImportSvgClick = () => {
+    setOpenMenu(null);
+    svgInputRef.current?.click();
+  };
+
+  const handleSvgFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.currentTarget.files?.[0];
+    setSvgInputKey((n) => n + 1);
+    if (!file) return;
+    void importSvgFromFile(file);
   };
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -336,6 +352,23 @@ export function Toolbar() {
           message: `Opened with ${result.warnings.length} warnings`,
           details: result.warnings,
         });
+      }
+      if (result.diagram.userIcons.length > 0) {
+        const { add } = mergeFileIcons(usePersistence.getState().myIcons, result.diagram.userIcons);
+        if (add.length > 0) {
+          const countLabel = add.length === 1 ? "1 custom icon" : `${add.length} custom icons`;
+          useToast.getState().push({
+            tone: "info",
+            message: `This diagram includes ${countLabel}.`,
+            durationMs: 0,
+            action: {
+              label: "Add to My icons",
+              onClick: () => {
+                void usePersistence.getState().addMyIcons(add);
+              },
+            },
+          });
+        }
       }
     })();
   };
@@ -498,6 +531,14 @@ export function Toolbar() {
             >
               <span>Open file…</span>
             </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="toolbar__menu-item"
+              onClick={handleImportSvgClick}
+            >
+              <span>Import SVG</span>
+            </button>
             {DISABLED_FILE_ITEMS.map((item) => (
               <button
                 key={item}
@@ -520,6 +561,16 @@ export function Toolbar() {
         tabIndex={-1}
         aria-hidden="true"
         onChange={handleFileChange}
+      />
+      <input
+        key={svgInputKey}
+        ref={svgInputRef}
+        type="file"
+        accept=".svg,image/svg+xml"
+        className="toolbar__file-input"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={handleSvgFileChange}
       />
     </header>
   );

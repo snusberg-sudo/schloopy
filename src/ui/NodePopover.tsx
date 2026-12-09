@@ -1,12 +1,11 @@
 import { useEffect } from "react";
 import { figureBox } from "../canvas/nodePlacement";
 import { useFigureReadouts, useNodePopover } from "../canvas/nodeRuntime";
-import { nodeFootprint, type CommandCtx } from "../core/commands";
-import { footprintOf, getIcon } from "../icons/registry";
+import { nodeFootprint } from "../core/commands";
+import { diagramCommandCtx, resolveDiagramIcon } from "../icons/myIcons";
 import { useEditor } from "../store/editorStore";
 import "./NodePopover.css";
 
-const ctx: CommandCtx = { footprintOf };
 const PLACEHOLDER_CALIBRATION = { scale: 0.75, dx: 0, dy: 0 };
 
 const POPOVER_WIDTH = 264;
@@ -24,12 +23,12 @@ const clamp = (n: number, lo: number, hi: number) => Math.min(Math.max(lo, hi), 
 export function NodePopover() {
   const mode = useEditor((s) => s.mode);
   const view = useEditor((s) => s.view);
-  const nodes = useEditor((s) => s.history.present.nodes);
+  const diagram = useEditor((s) => s.history.present);
   const nodeId = useNodePopover((s) => s.nodeId);
   const close = useNodePopover((s) => s.close);
   const readout = useFigureReadouts((s) => (nodeId ? s.readouts[nodeId] : undefined));
 
-  const node = mode === "view" && nodeId ? nodes.find((n) => n.id === nodeId) : undefined;
+  const node = mode === "view" && nodeId ? diagram.nodes.find((n) => n.id === nodeId) : undefined;
 
   useEffect(() => {
     if (mode !== "view" && nodeId !== null) close();
@@ -59,9 +58,9 @@ export function NodePopover() {
 
   if (!node) return null;
 
-  const icon = getIcon(node.iconId);
+  const icon = resolveDiagramIcon(diagram, node.iconId);
   const title = node.label || icon?.name || node.iconId;
-  const box = figureBox(nodeFootprint(node, ctx), icon?.calibration ?? PLACEHOLDER_CALIBRATION);
+  const box = figureBox(nodeFootprint(node, diagramCommandCtx(diagram)), icon?.calibration ?? PLACEHOLDER_CALIBRATION);
 
   const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
   const vh = typeof window !== "undefined" ? window.innerHeight : 720;

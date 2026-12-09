@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent 
 import { create } from "zustand";
 import { moveItems } from "../core/commands";
 import type { ScreenPoint, Tile } from "../core/geometry";
-import { footprintOf } from "../icons/registry";
+import { diagramCommandCtx } from "../icons/myIcons";
 import { useEditor } from "../store/editorStore";
 import { itemAtTarget, itemsInRect } from "./canvasItems";
 import { addWaypointAtPointer, isConnectorDoubleClick } from "./connectorTool";
@@ -24,8 +24,10 @@ const setGesture = (gesture: Gesture | null) => useGesture.setState({ gesture })
 const sameTile = (a: Tile, b: Tile) => a.x === b.x && a.y === b.y;
 
 /** Whether moving `ids` by `delta` would be accepted: the commit's own refusal rule. */
-const canMove = (ids: string[], delta: Tile): boolean =>
-  moveItems(useEditor.getState().history.present, { footprintOf }, ids, delta) !== null;
+const canMove = (ids: string[], delta: Tile): boolean => {
+  const diagram = useEditor.getState().history.present;
+  return moveItems(diagram, diagramCommandCtx(diagram), ids, delta) !== null;
+};
 
 /**
  * Pointer handling for the select tool in edit mode: click, shift-click, marquee and drag-move.

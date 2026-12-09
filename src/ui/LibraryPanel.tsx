@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useReducer, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { ICON_DRAG_TYPE, useIconDrag } from "../canvas/iconDrag";
 import { placeIconNearCentre } from "../canvas/placeIcon";
 import { searchIcons, subscribeIcons } from "../icons/registry";
 import type { IconDefinition } from "../icons/types";
 import { useEditor } from "../store/editorStore";
 import { IconThumb } from "./IconThumb";
+import { importSvgFromFile } from "./importSvgAction";
 import { useResolvedTheme } from "./useResolvedTheme";
 import "./LibraryPanel.css";
 
@@ -51,16 +52,25 @@ function LibraryItem({ icon, theme }: { icon: IconDefinition; theme: "light" | "
 export function LibraryPanel() {
   const [query, setQuery] = useState("");
   const [iconsVersion, iconsChanged] = useReducer((n: number) => n + 1, 0);
+  const [svgInputKey, bumpSvgInputKey] = useReducer((n: number) => n + 1, 0);
+  const svgInputRef = useRef<HTMLInputElement>(null);
   useEffect(() => subscribeIcons(iconsChanged), []);
   const theme = useResolvedTheme();
   const hidden = useEditor((s) => s.mode === "view");
 
   // iconsVersion is a dependency because the results come from the registry.
   const results = useMemo(() => searchIcons(query), [query, iconsVersion]);
-  const sections = SECTIONS.map((s) => ({ ...s, icons: results.filter((i) => i.pack === s.pack) })).filter(
-    (s) => s.icons.length > 0,
-  );
   const trimmed = query.trim();
+  const sections = SECTIONS.map((s) => ({ ...s, icons: results.filter((i) => i.pack === s.pack) })).filter(
+    (s) => s.icons.length > 0 || (s.pack === "user" && trimmed === ""),
+  );
+
+  const handleSvgChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.currentTarget.files?.[0];
+    bumpSvgInputKey();
+    if (!file) return;
+    void importSvgFromFile(file);
+  };
 
   return (
     <aside
@@ -86,13 +96,24 @@ export function LibraryPanel() {
             <h2 id={`library-${pack}`} className="library-section__title">
               {title}
             </h2>
-            <ul className="library-section__grid">
-              {icons.map((icon) => (
-                <li key={icon.id}>
-                  <LibraryItem icon={icon} theme={theme} />
-                </li>
-              ))}
-            </ul>
+            {icons.length > 0 ? (
+              <ul className="library-section__grid">
+                {icons.map((icon) => (
+                  <li key={icon.id}>
+                    <LibraryItem icon={icon} theme={theme} />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {pack === "user" ? (
+              <button
+                type="button"
+                className="library-section__import"
+                onClick={() => svgInputRef.current?.click()}
+              >
+                Import SVG
+              </button>
+            ) : null}
           </section>
         ))}
         {sections.length === 0 && trimmed !== "" ? (
@@ -101,6 +122,16 @@ export function LibraryPanel() {
           </p>
         ) : null}
       </div>
+      <input
+        key={svgInputKey}
+        ref={svgInputRef}
+        type="file"
+        accept=".svg,image/svg+xml"
+        className="library-panel__file-input"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={handleSvgChange}
+      />
     </aside>
   );
 }

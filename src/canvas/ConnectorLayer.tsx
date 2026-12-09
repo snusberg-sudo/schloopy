@@ -10,7 +10,8 @@ import { moveWaypoint, removeWaypoint } from "../core/commands";
 import { worldToScreen, type Tile } from "../core/geometry";
 import type { Connector, Diagram } from "../core/model";
 import { routeMidpoint, routeToPathD } from "../core/routing";
-import { getIcon, subscribeIcons } from "../icons/registry";
+import { resolveDiagramIcon } from "../icons/myIcons";
+import { subscribeIcons } from "../icons/registry";
 import { useEditor } from "../store/editorStore";
 import "../styles/flow.css";
 import { connectorRoute, nodeCentre, startWaypointDrag, useConnectorGesture } from "./connectorTool";
@@ -31,7 +32,7 @@ function connectorAccessibleName(diagram: Diagram, c: Connector, index: number):
   const nodeName = (id: string): string | null => {
     const n = diagram.nodes.find((x) => x.id === id);
     if (!n) return null;
-    return n.label || getIcon(n.iconId)?.name || n.iconId;
+    return n.label || resolveDiagramIcon(diagram, n.iconId)?.name || n.iconId;
   };
   const from = nodeName(c.from.nodeId);
   const to = nodeName(c.to.nodeId);

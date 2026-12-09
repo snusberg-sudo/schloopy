@@ -1,8 +1,9 @@
 import { memo, useCallback, useEffect, useMemo, useReducer } from "react";
-import { nodeFootprint, type CommandCtx } from "../core/commands";
+import { nodeFootprint } from "../core/commands";
 import { compareDepth } from "../core/geometry";
 import type { DiagramNode } from "../core/model";
-import { footprintOf, getIcon, subscribeIcons } from "../icons/registry";
+import { diagramCommandCtx, resolveDiagramIcon } from "../icons/myIcons";
+import { subscribeIcons } from "../icons/registry";
 import type { IconDefinition } from "../icons/types";
 import { useEditor } from "../store/editorStore";
 import { useResolvedTheme } from "../ui/useResolvedTheme";
@@ -16,12 +17,13 @@ import "./NodeLayer.css";
 // PERF_POLICY.unmountOffscreen and snapshotBelowZoom are off per the perf spike
 // (docs/superpowers/notes/2026-12-08-perf-spike.md), so neither fallback is built here.
 
-const ctx: CommandCtx = { footprintOf };
 /** Frames a placeholder like a default package figure. */
 const PLACEHOLDER_CALIBRATION = { scale: 0.75, dx: 0, dy: 0 };
 
 type NodeViewProps = {
   node: DiagramNode;
+  footprintW: number;
+  footprintH: number;
   icon: IconDefinition | undefined;
   theme: "light" | "dark";
   stillAll: boolean;
@@ -32,6 +34,8 @@ type NodeViewProps = {
 
 const NodeView = memo(function NodeView({
   node,
+  footprintW,
+  footprintH,
   icon,
   theme,
   stillAll,
@@ -39,7 +43,7 @@ const NodeView = memo(function NodeView({
   selected,
   intensityOverride,
 }: NodeViewProps) {
-  const footprint = nodeFootprint(node, ctx);
+  const footprint = { tile: node.tile, size: { w: footprintW, h: footprintH } };
   const hit = hitDiamond(footprint);
   const box = figureBox(footprint, icon?.calibration ?? PLACEHOLDER_CALIBRATION);
   const anchor = labelAnchor(footprint);
@@ -113,6 +117,7 @@ const useLayered = (): boolean =>
 /** Every diagram node in depth order: hit diamond, live figure (or placeholder) and label. */
 export function NodeLayer() {
   const nodes = useEditor((s) => s.history.present.nodes);
+  const userIcons = useEditor((s) => s.history.present.userIcons);
   const stillAll = useEditor((s) => s.history.present.settings.stillAll);
   const interactive = useEditor((s) => s.mode === "view");
   const selection = useEditor((s) => s.selection);
@@ -124,21 +129,28 @@ export function NodeLayer() {
   const layered = useLayered();
   useFigureHold();
 
-  // iconsVersion is a dependency because footprints and icons come from the registry.
-  const ordered = useMemo(
-    () =>
-      nodes
-        .map((node) => ({ node, footprint: nodeFootprint(node, ctx), icon: getIcon(node.iconId) }))
-        .sort((a, b) => compareDepth(a.footprint, b.footprint)),
-    [nodes, iconsVersion],
-  );
+  // iconsVersion is a dependency because fallback footprints and icons come from the registry.
+  const ordered = useMemo(() => {
+    void iconsVersion;
+    const holder = { userIcons };
+    const ctx = diagramCommandCtx(holder);
+    return nodes
+      .map((node) => ({
+        node,
+        footprint: nodeFootprint(node, ctx),
+        icon: resolveDiagramIcon(holder, node.iconId),
+      }))
+      .sort((a, b) => compareDepth(a.footprint, b.footprint));
+  }, [nodes, userIcons, iconsVersion]);
 
   return (
     <div className="node-layer" data-layered={layered ? "" : undefined}>
-      {ordered.map(({ node, icon }) => (
+      {ordered.map(({ node, footprint, icon }) => (
         <NodeView
           key={node.id}
           node={node}
+          footprintW={footprint.size.w}
+          footprintH={footprint.size.h}
           icon={icon}
           theme={theme}
           stillAll={stillAll}

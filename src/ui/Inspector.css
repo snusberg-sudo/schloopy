@@ -231,3 +231,32 @@
   color: var(--muted);
   font-size: var(--text-xs);
 }
+
+.inspector__hint--danger {
+  color: var(--danger);
+}
+
+.inspector__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.inspector__section-title {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-ui);
+}
+
+.inspector__row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.inspector__input--num {
+  font-variant-numeric: tabular-nums;
+}

@@ -1,6 +1,7 @@
-import { addNode } from "../core/commands";
+import { addNode, embedUserIcon } from "../core/commands";
 import type { Tile } from "../core/geometry";
-import { footprintOf } from "../icons/registry";
+import { diagramFootprintOf, parseUserIconId } from "../icons/myIcons";
+import { usePersistence } from "../persistence/persistenceStore";
 import { useEditor } from "../store/editorStore";
 import { canvasCentre } from "./canvasHost";
 import { dropTile, spiralTiles } from "./placement";
@@ -9,13 +10,15 @@ import { dropTile, spiralTiles } from "./placement";
 function place(iconId: string, candidates: Iterable<Tile>): boolean {
   const { mode, dispatch, select } = useEditor.getState();
   if (mode === "view") return false;
+  const rawUserId = parseUserIconId(iconId);
+  const myIcon = rawUserId !== null ? usePersistence.getState().myIcons.find((u) => u.id === rawUserId) : undefined;
   let placed: string | undefined;
   const ok = dispatch((d, ctx) => {
     for (const tile of candidates) {
       const added = addNode(d, ctx, { iconId, tile });
       if (added) {
         placed = added.id;
-        return added.diagram;
+        return myIcon ? embedUserIcon(added.diagram, myIcon) : added.diagram;
       }
     }
     return null;
@@ -31,6 +34,7 @@ export function placeIconAt(iconId: string, tile: Tile): boolean {
 
 /** Double-click or Enter: the free tile nearest the centre of the canvas element. */
 export function placeIconNearCentre(iconId: string): boolean {
-  const origin = dropTile(useEditor.getState().view, canvasCentre(), footprintOf(iconId));
+  const { view, history } = useEditor.getState();
+  const origin = dropTile(view, canvasCentre(), diagramFootprintOf(history.present, iconId));
   return place(iconId, spiralTiles(origin));
 }

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { setTitle } from "../core/commands";
-import { createDiagram, newId, type Diagram } from "../core/model";
+import { createDiagram, newId, type Diagram, type UserIcon } from "../core/model";
+import { syncMyIconsToRegistry } from "../icons/myIcons";
 import { useEditor } from "../store/editorStore";
 import { createAutosaver, type Autosaver } from "./autosave";
 import {
@@ -22,6 +23,7 @@ export type PersistenceState = {
   ready: boolean;
   storageError: boolean;
   diagrams: DiagramSummary[];
+  myIcons: UserIcon[];
   conflict: ConflictInfo | null;
   drawerOpen: boolean;
 
@@ -35,6 +37,10 @@ export type PersistenceState = {
   importDiagram(diagram: Diagram): Promise<void>;
   reloadConflictedDiagram(): Promise<void>;
   flushAutosave(): Promise<void>;
+  addMyIcon(icon: UserIcon): Promise<void>;
+  addMyIcons(icons: UserIcon[]): Promise<void>;
+  updateMyIcon(icon: UserIcon): Promise<void>;
+  deleteMyIcon(id: string): Promise<void>;
 };
 
 const DEFAULT_TITLE = "Untitled diagram";
@@ -102,6 +108,7 @@ export const usePersistence = create<PersistenceState>()((set, get) => ({
   ready: false,
   storageError: false,
   diagrams: [],
+  myIcons: [],
   conflict: null,
   drawerOpen: false,
 
@@ -329,6 +336,71 @@ export const usePersistence = create<PersistenceState>()((set, get) => ({
       loadIntoEditor(latest);
     }
   },
+
+  async addMyIcon(icon) {
+    const next = [...get().myIcons.filter((u) => u.id !== icon.id), icon];
+    set({ myIcons: next });
+    syncMyIconsToRegistry(next);
+    const { db } = get();
+    if (db) {
+      try {
+        await db.putMyIcon(icon);
+      } catch {
+        set({ storageError: true });
+      }
+    }
+  },
+
+  async addMyIcons(icons) {
+    if (icons.length === 0) return;
+    const byId = new Map<string, UserIcon>(get().myIcons.map((u) => [u.id, u]));
+    for (const icon of icons) byId.set(icon.id, icon);
+    const next = [...byId.values()];
+    set({ myIcons: next });
+    syncMyIconsToRegistry(next);
+    const { db } = get();
+    if (db) {
+      try {
+        for (const icon of icons) {
+          await db.putMyIcon(icon);
+        }
+      } catch {
+        set({ storageError: true });
+      }
+    }
+  },
+
+  async updateMyIcon(icon) {
+    const current = get().myIcons;
+    if (!current.some((u) => u.id === icon.id)) return;
+    const next = current.map((u) => (u.id === icon.id ? icon : u));
+    set({ myIcons: next });
+    syncMyIconsToRegistry(next);
+    const { db } = get();
+    if (db) {
+      try {
+        await db.putMyIcon(icon);
+      } catch {
+        set({ storageError: true });
+      }
+    }
+  },
+
+  async deleteMyIcon(id) {
+    const current = get().myIcons;
+    if (!current.some((u) => u.id === id)) return;
+    const next = current.filter((u) => u.id !== id);
+    set({ myIcons: next });
+    syncMyIconsToRegistry(next);
+    const { db } = get();
+    if (db) {
+      try {
+        await db.deleteMyIcon(id);
+      } catch {
+        set({ storageError: true });
+      }
+    }
+  },
 }));
 
 export type StartPersistenceOptions = {
@@ -436,6 +508,7 @@ export function startPersistence(options: StartPersistenceOptions = {}): () => v
       const current = useEditor.getState().history.present;
       const withView: Diagram = { ...current, view: useEditor.getState().view };
       memoryDiagrams.set(current.id, withView);
+      syncMyIconsToRegistry(usePersistence.getState().myIcons);
       usePersistence.setState({
         db: null,
         ready: true,
@@ -449,13 +522,26 @@ export function startPersistence(options: StartPersistenceOptions = {}): () => v
     usePersistence.setState({ db, storageError: false });
 
     let list: DiagramSummary[];
+    let storedIcons: UserIcon[];
     try {
-      list = await db.listDiagrams();
+      [list, storedIcons] = await Promise.all([db.listDiagrams(), db.listMyIcons()]);
     } catch {
       if (!cancelled) usePersistence.setState({ ready: true, storageError: true });
       return;
     }
     if (cancelled) return;
+
+    // Merge any icons imported before hydration finished with those stored in IndexedDB.
+    const mergedIconsById = new Map<string, UserIcon>(storedIcons.map((u) => [u.id, u]));
+    for (const memIcon of usePersistence.getState().myIcons) {
+      if (!mergedIconsById.has(memIcon.id)) {
+        mergedIconsById.set(memIcon.id, memIcon);
+        void db.putMyIcon(memIcon).catch(() => {});
+      }
+    }
+    const hydratedIcons = [...mergedIconsById.values()];
+    usePersistence.setState({ myIcons: hydratedIcons });
+    syncMyIconsToRegistry(hydratedIcons);
 
     // Startup race guard: if the diagram was already replaced or edited before hydration
     // completed, never clobber the active editor state.
@@ -549,7 +635,9 @@ export function resetPersistenceForTests(): void {
     ready: false,
     storageError: false,
     diagrams: [],
+    myIcons: [],
     conflict: null,
     drawerOpen: false,
   });
+  syncMyIconsToRegistry([]);
 }

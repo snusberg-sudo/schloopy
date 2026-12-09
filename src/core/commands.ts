@@ -320,3 +320,52 @@ export function embedUserIcon(d: Diagram, icon: UserIcon): Diagram {
     ? d
     : { ...d, userIcons: [...d.userIcons, icon] };
 }
+
+function sameUserIcon(a: UserIcon, b: UserIcon): boolean {
+  return (
+    a.id === b.id &&
+    a.name === b.name &&
+    a.svgDataUrl === b.svgDataUrl &&
+    a.footprint.w === b.footprint.w &&
+    a.footprint.h === b.footprint.h &&
+    a.calibration.scale === b.calibration.scale &&
+    a.calibration.dx === b.calibration.dx &&
+    a.calibration.dy === b.calibration.dy
+  );
+}
+
+/**
+ * Updates an embedded user icon (or embeds it if missing). Refuses (returns null) if changing
+ * its footprint would cause any node using it to overlap another node; returns the same
+ * diagram reference if unchanged.
+ */
+export function updateUserIcon(d: Diagram, ctx: CommandCtx, icon: UserIcon): Diagram | null {
+  const idx = d.userIcons.findIndex((u) => u.id === icon.id);
+  const current = idx >= 0 ? d.userIcons[idx] : undefined;
+  if (current && sameUserIcon(current, icon)) return d;
+
+  const targetIconId = `user/${icon.id}`;
+  const footprintChanged =
+    !current || current.footprint.w !== icon.footprint.w || current.footprint.h !== icon.footprint.h;
+
+  if (footprintChanged) {
+    const nextCtx: CommandCtx = {
+      footprintOf: (id) => (id === targetIconId ? icon.footprint : ctx.footprintOf(id)),
+    };
+    for (let i = 0; i < d.nodes.length; i++) {
+      const n = d.nodes[i]!;
+      if (n.iconId !== targetIconId) continue;
+      const fp = nodeFootprint(n, nextCtx);
+      for (let j = 0; j < d.nodes.length; j++) {
+        if (i === j) continue;
+        if (footprintsOverlap(fp, nodeFootprint(d.nodes[j]!, nextCtx))) return null;
+      }
+    }
+  }
+
+  const userIcons =
+    idx >= 0
+      ? d.userIcons.map((u, i) => (i === idx ? icon : u))
+      : [...d.userIcons, icon];
+  return { ...d, userIcons };
+}

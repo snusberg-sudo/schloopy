@@ -37,6 +37,20 @@ export function ToastContainer() {
                   ))}
                 </ul>
               ) : null}
+              {toast.action ? (
+                <div className="toast__actions">
+                  <button
+                    type="button"
+                    className="toast__action"
+                    onClick={() => {
+                      toast.action?.onClick();
+                      dismiss(toast.id);
+                    }}
+                  >
+                    {toast.action.label}
+                  </button>
+                </div>
+              ) : null}
             </div>
             <button
               type="button"

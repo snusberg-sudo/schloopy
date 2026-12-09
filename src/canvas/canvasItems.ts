@@ -1,7 +1,7 @@
-import { nodeFootprint, type CommandCtx } from "../core/commands";
+import { nodeFootprint } from "../core/commands";
 import { worldToScreen, type Footprint, type ScreenPoint } from "../core/geometry";
 import type { Diagram, TextLabel, Zone } from "../core/model";
-import { footprintOf } from "../icons/registry";
+import { diagramCommandCtx } from "../icons/myIcons";
 
 export type ItemKind = "node" | "connector" | "zone" | "text";
 
@@ -20,8 +20,6 @@ type ItemSource = {
   list?(d: Diagram, ids?: ReadonlySet<string>): CanvasItem[];
 };
 
-const ctx: CommandCtx = { footprintOf };
-
 export function zoneFootprint(z: Pick<Zone, "from" | "to">): Footprint {
   return {
     tile: z.from,
@@ -39,12 +37,14 @@ const SOURCES: ItemSource[] = [
     kind: "node",
     selector: "[data-node-id]",
     idAttr: "data-node-id",
-    list: (d, ids) =>
-      (ids ? d.nodes.filter((n) => ids.has(n.id)) : d.nodes).map((n) => ({
+    list: (d, ids) => {
+      const ctx = diagramCommandCtx(d);
+      return (ids ? d.nodes.filter((n) => ids.has(n.id)) : d.nodes).map((n) => ({
         id: n.id,
         kind: "node",
         footprint: nodeFootprint(n, ctx),
-      })),
+      }));
+    },
   },
   // A connector's wide invisible hit path; the visible path carries data-connector-id.
   { kind: "connector", selector: "[data-connector-hit]", idAttr: "data-connector-hit" },

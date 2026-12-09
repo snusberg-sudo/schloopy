@@ -15,6 +15,7 @@ import {
   setSettings,
   setTitle,
   updateItem,
+  updateUserIcon,
   type CommandCtx,
 } from "../commands";
 import { commit, createHistory, undo } from "../history";
@@ -362,5 +363,44 @@ describe("addZone, addText, setTitle, setSettings, embedUserIcon", () => {
     const once = embedUserIcon(d, icon);
     expect(once.userIcons).toEqual([icon]);
     expect(embedUserIcon(deepFreeze(once), icon)).toBe(once);
+  });
+
+  it("updates an embedded user icon, returns same reference on no-op, and refuses footprint overlaps", () => {
+    const icon: UserIcon = deepFreeze({
+      id: "u1",
+      name: "mine",
+      svgDataUrl: "data:image/svg+xml,<svg/>",
+      footprint: { w: 1, h: 1 },
+      calibration: { scale: 1, dx: 0, dy: 0 },
+    });
+    const base = embedUserIcon(
+      {
+        ...fixture(),
+        nodes: [
+          { id: "n1", iconId: "user/u1", tile: { x: 0, y: 0 }, intensity: 0.5, play: false },
+          { id: "n2", iconId: "small", tile: { x: 1, y: 0 }, intensity: 0.5, play: false },
+        ],
+      },
+      icon,
+    );
+
+    // No-op returns same reference.
+    expect(updateUserIcon(deepFreeze(base), ctx, { ...icon })).toBe(base);
+
+    // Calibration edit succeeds.
+    const calibrated: UserIcon = { ...icon, calibration: { scale: 1.3, dx: 4, dy: -2 } };
+    const updated = updateUserIcon(deepFreeze(base), ctx, calibrated);
+    expect(updated).not.toBeNull();
+    expect(updated!.userIcons[0]?.calibration).toEqual({ scale: 1.3, dx: 4, dy: -2 });
+
+    // Growing footprint width to 2 would overlap n2 at (1, 0) → refused (null).
+    const overlapping: UserIcon = { ...icon, footprint: { w: 2, h: 1 } };
+    expect(updateUserIcon(deepFreeze(base), ctx, overlapping)).toBeNull();
+
+    // Growing footprint height to 2 is free → accepted.
+    const taller: UserIcon = { ...icon, footprint: { w: 1, h: 2 } };
+    const resized = updateUserIcon(deepFreeze(base), ctx, taller);
+    expect(resized).not.toBeNull();
+    expect(resized!.userIcons[0]?.footprint).toEqual({ w: 1, h: 2 });
   });
 });

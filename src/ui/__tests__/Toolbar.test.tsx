@@ -115,7 +115,7 @@ describe("Toolbar", () => {
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("opens and closes the File menu and keeps Export/Import disabled", async () => {
+  it("opens and closes the File menu with Import SVG enabled and Export image disabled", async () => {
     const user = userEvent.setup();
     render(<Toolbar />);
     const trigger = screen.getByRole("button", { name: "File" });
@@ -123,8 +123,8 @@ describe("Toolbar", () => {
     expect(screen.getByRole("menu", { name: "File" })).toBeTruthy();
     expect((screen.getByRole("menuitem", { name: "Save to file" }) as HTMLButtonElement).disabled).toBe(false);
     expect((screen.getByRole("menuitem", { name: "Open file…" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("menuitem", { name: "Import SVG" }) as HTMLButtonElement).disabled).toBe(false);
     expect((screen.getByRole("menuitem", { name: "Export image" }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole("menuitem", { name: "Import SVG" }) as HTMLButtonElement).disabled).toBe(true);
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("menu", { name: "File" })).toBeNull();
   });

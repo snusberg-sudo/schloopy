@@ -1,7 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createDiagram, type Diagram } from "../../core/model";
+import { createDiagram, type Diagram, type UserIcon } from "../../core/model";
+import { resetPersistenceForTests, usePersistence } from "../../persistence/persistenceStore";
 import { useEditor } from "../../store/editorStore";
 import { Inspector } from "../Inspector";
 
@@ -48,6 +49,7 @@ function seed(extra: Partial<Diagram> = {}) {
 const editor = () => useEditor.getState();
 
 beforeEach(() => {
+  resetPersistenceForTests();
   seed();
 });
 
@@ -230,5 +232,65 @@ describe("Inspector for connector, zone and text", () => {
     await user.clear(textInput);
     await user.keyboard("{Enter}");
     expect(editor().history.present.texts).toHaveLength(0);
+  });
+});
+
+describe("Inspector for a user SVG icon node", () => {
+  const userIcon: UserIcon = {
+    id: "custom1",
+    name: "Gateway",
+    svgDataUrl: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxyZWN0Lz48L3N2Zz4=",
+    footprint: { w: 2, h: 2 },
+    calibration: { scale: 1, dx: 0, dy: 0 },
+  };
+
+  it("edits calibration and footprint, updating both embedded copy (undoable) and My icons, and refuses overlaps", async () => {
+    const user = userEvent.setup();
+    await usePersistence.getState().addMyIcon(userIcon);
+    seed({
+      nodes: [
+        { id: "u-node", iconId: "user/custom1", tile: { x: 0, y: 0 }, intensity: 0.5, play: false },
+        { id: "blocker", iconId: "hairline/router", tile: { x: 3, y: 0 }, intensity: 0.5, play: false },
+      ],
+      userIcons: [userIcon],
+    });
+    act(() => editor().select(["u-node"]));
+    render(<Inspector />);
+
+    // Static user icon hides animation controls and shows Calibration.
+    expect(screen.queryByLabelText("Intensity")).toBeNull();
+    const scaleInput = screen.getByLabelText("Scale") as HTMLInputElement;
+    const dxInput = screen.getByLabelText("Offset X") as HTMLInputElement;
+    const dyInput = screen.getByLabelText("Offset Y") as HTMLInputElement;
+    const wInput = screen.getByLabelText("Footprint width") as HTMLInputElement;
+    const hInput = screen.getByLabelText("Footprint height") as HTMLInputElement;
+
+    await user.clear(scaleInput);
+    await user.type(scaleInput, "1.35{Enter}");
+    await user.clear(dxInput);
+    await user.type(dxInput, "12{Enter}");
+    await user.clear(dyInput);
+    await user.type(dyInput, "-8{Enter}");
+    await user.clear(wInput);
+    await user.type(wInput, "3{Enter}");
+    await user.clear(hInput);
+    await user.type(hInput, "4{Enter}");
+
+    const embedded = editor().history.present.userIcons[0]!;
+    expect(embedded.calibration).toEqual({ scale: 1.35, dx: 12, dy: -8 });
+    expect(embedded.footprint).toEqual({ w: 3, h: 4 });
+    expect(usePersistence.getState().myIcons[0]?.calibration).toEqual({ scale: 1.35, dx: 12, dy: -8 });
+    expect(usePersistence.getState().myIcons[0]?.footprint).toEqual({ w: 3, h: 4 });
+
+    // Growing width to 4 would overlap blocker at (3, 0) -> refused with hint and reverted.
+    await user.clear(wInput);
+    await user.type(wInput, "4{Enter}");
+    expect(editor().history.present.userIcons[0]!.footprint.w).toBe(3);
+    expect(wInput.value).toBe("3");
+    expect(screen.getByRole("status").textContent).toBe("Footprint overlaps another node");
+
+    // Undo reverts the last embedded calibration/footprint edit.
+    act(() => editor().undo());
+    expect(editor().history.present.userIcons[0]!.footprint.h).toBe(2);
   });
 });

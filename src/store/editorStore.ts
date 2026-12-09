@@ -3,7 +3,7 @@ import type { CommandCtx } from "../core/commands";
 import { commit, createHistory, redo, undo, type History } from "../core/history";
 import { createDiagram, type Diagram } from "../core/model";
 import type { View } from "../canvas/viewMath";
-import { footprintOf } from "../icons/registry";
+import { diagramCommandCtx } from "../icons/myIcons";
 
 export type Mode = "edit" | "view";
 export type Tool = "select" | "connect" | "zone" | "text";
@@ -31,8 +31,6 @@ type EditorState = {
   loadDiagram(d: Diagram): void;
 };
 
-const ctx: CommandCtx = { footprintOf };
-
 /** `selection` without the ids that no longer name an item of `d` (the same array if none went). */
 function prunedSelection(selection: string[], d: Diagram): string[] {
   if (selection.length === 0) return selection;
@@ -57,7 +55,7 @@ export const useEditor = create<EditorState>()((set, get) => ({
 
   dispatch(fn) {
     const { history } = get();
-    const next = fn(history.present, ctx);
+    const next = fn(history.present, diagramCommandCtx(history.present));
     if (next === null) return false;
     const committed = commit(history, next);
     if (committed !== history) set((s) => adopt(s, committed));

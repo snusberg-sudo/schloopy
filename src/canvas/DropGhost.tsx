@@ -1,6 +1,6 @@
 import type { DragEvent } from "react";
 import { addNode } from "../core/commands";
-import { footprintOf } from "../icons/registry";
+import { diagramCommandCtx, diagramFootprintOf } from "../icons/myIcons";
 import { useEditor } from "../store/editorStore";
 import { FootprintDiamond } from "./FootprintDiamond";
 import { ICON_DRAG_TYPE, useIconDrag } from "./iconDrag";
@@ -20,7 +20,10 @@ function track(e: DragEvent<HTMLElement>) {
   e.preventDefault();
   e.dataTransfer.dropEffect = "copy";
   const { iconId, hover } = useIconDrag.getState();
-  if (iconId) hover(dropTile(useEditor.getState().view, local(e), footprintOf(iconId)));
+  if (iconId) {
+    const { view, history } = useEditor.getState();
+    hover(dropTile(view, local(e), diagramFootprintOf(history.present, iconId)));
+  }
 }
 
 /**
@@ -40,7 +43,10 @@ export const iconDropHandlers = {
     e.preventDefault();
     const iconId = e.dataTransfer.getData(ICON_DRAG_TYPE) || useIconDrag.getState().iconId;
     useIconDrag.getState().end();
-    if (iconId) placeIconAt(iconId, dropTile(useEditor.getState().view, local(e), footprintOf(iconId)));
+    if (iconId) {
+      const { view, history } = useEditor.getState();
+      placeIconAt(iconId, dropTile(view, local(e), diagramFootprintOf(history.present, iconId)));
+    }
   },
 };
 
@@ -52,9 +58,10 @@ export function DropGhost() {
   const diagram = useEditor((s) => s.history.present);
   if (!iconId || !tile || mode !== "edit") return null;
 
-  const size = footprintOf(iconId);
+  const ctx = diagramCommandCtx(diagram);
+  const size = ctx.footprintOf(iconId);
   // The same refusal rule as the drop itself.
-  const fits = addNode(diagram, { footprintOf }, { iconId, tile }) !== null;
+  const fits = addNode(diagram, ctx, { iconId, tile }) !== null;
   return (
     <FootprintDiamond
       footprint={{ tile, size }}

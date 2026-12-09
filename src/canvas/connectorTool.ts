@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { create } from "zustand";
-import { addConnector, addWaypoint, moveWaypoint, nodeFootprint, type CommandCtx } from "../core/commands";
+import { addConnector, addWaypoint, moveWaypoint, nodeFootprint } from "../core/commands";
 import { screenToWorld, snapToTile, worldToScreen, type ScreenPoint, type Tile } from "../core/geometry";
 import type { Connector, Diagram } from "../core/model";
 import { routeConnector } from "../core/routing";
-import { footprintOf } from "../icons/registry";
+import { diagramCommandCtx } from "../icons/myIcons";
 import { useEditor } from "../store/editorStore";
 import { canvasPoint } from "./canvasHost";
 import { itemAtTarget } from "./canvasItems";
@@ -15,8 +15,6 @@ const DRAG_THRESHOLD = 3;
 /** Two presses on one connector this close in time and place are a double-click. */
 const DOUBLE_CLICK_MS = 500;
 const DOUBLE_CLICK_PX = 5;
-
-const ctx: CommandCtx = { footprintOf };
 
 /** The connect drag in progress (canvas px), for the preview. `target` is the node the pointer is over, if it would take a connector. */
 export type ConnectGesture = { from: string; pointer: ScreenPoint; target: string | null };
@@ -32,19 +30,22 @@ export const useConnectorGesture = create<{ connect: ConnectGesture | null; wayp
 export function connectorRoute(d: Diagram, c: Connector, waypoints: Tile[] = c.waypoints): Tile[] | null {
   const from = d.nodes.find((n) => n.id === c.from.nodeId);
   const to = d.nodes.find((n) => n.id === c.to.nodeId);
-  return from && to ? routeConnector(nodeFootprint(from, ctx), nodeFootprint(to, ctx), waypoints) : null;
+  if (!from || !to) return null;
+  const ctx = diagramCommandCtx(d);
+  return routeConnector(nodeFootprint(from, ctx), nodeFootprint(to, ctx), waypoints);
 }
 
 /** The screen position of a node's footprint centre, or null if the node is missing. */
 export function nodeCentre(d: Diagram, nodeId: string): ScreenPoint | null {
   const n = d.nodes.find((x) => x.id === nodeId);
   if (!n) return null;
-  const f = nodeFootprint(n, ctx);
+  const f = nodeFootprint(n, diagramCommandCtx(d));
   return worldToScreen({ x: f.tile.x + f.size.w / 2, y: f.tile.y + f.size.h / 2 });
 }
 
 /** The node whose footprint covers the world point `w`, if any. */
 export function nodeAtWorld(d: Diagram, w: Tile): string | null {
+  const ctx = diagramCommandCtx(d);
   const hit = d.nodes.find((n) => {
     const f = nodeFootprint(n, ctx);
     return w.x >= f.tile.x && w.x < f.tile.x + f.size.w && w.y >= f.tile.y && w.y < f.tile.y + f.size.h;

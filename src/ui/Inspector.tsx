@@ -1,13 +1,16 @@
 import {
   useEffect,
+  useReducer,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { useIntensityPreview } from "../canvas/nodeRuntime";
-import { deleteItems, updateItem } from "../core/commands";
-import type { Connector, Diagram, DiagramNode, TextLabel, Zone } from "../core/model";
-import { getIcon } from "../icons/registry";
+import { deleteItems, updateItem, updateUserIcon } from "../core/commands";
+import type { Connector, Diagram, DiagramNode, TextLabel, UserIcon, Zone } from "../core/model";
+import { findEmbeddedUserIcon, parseUserIconId, resolveDiagramIcon } from "../icons/myIcons";
+import { subscribeIcons } from "../icons/registry";
+import { usePersistence } from "../persistence/persistenceStore";
 import { useEditor } from "../store/editorStore";
 import "./Inspector.css";
 
@@ -338,9 +341,230 @@ function IntensitySlider({ node }: { node: DiagramNode }) {
   );
 }
 
-function NodeInspector({ node, stillAll }: { node: DiagramNode; stillAll: boolean }) {
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+
+function NumericField({
+  id,
+  label,
+  value,
+  min,
+  max,
+  step,
+  integer,
+  onCommit,
+}: {
+  id: string;
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  integer?: boolean;
+  onCommit: (next: number) => boolean;
+}) {
+  const formatted = String(value);
+  const [draft, setDraft] = useState(formatted);
+  const draftRef = useRef(formatted);
+  const valueRef = useRef(value);
+  const onCommitRef = useRef(onCommit);
+  const settledRef = useRef(true);
+  const skipBlurRef = useRef(false);
+
+  valueRef.current = value;
+  onCommitRef.current = onCommit;
+
+  useEffect(() => {
+    const str = String(value);
+    draftRef.current = str;
+    settledRef.current = true;
+    setDraft(str);
+  }, [value]);
+
+  const revert = () => {
+    const str = String(valueRef.current);
+    draftRef.current = str;
+    settledRef.current = true;
+    setDraft(str);
+  };
+
+  const commit = () => {
+    if (settledRef.current) return;
+    settledRef.current = true;
+    const raw = draftRef.current.trim();
+    if (raw === "") {
+      revert();
+      return;
+    }
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) {
+      revert();
+      return;
+    }
+    const normalized = integer
+      ? clamp(Math.round(parsed), min, max)
+      : Math.round(clamp(parsed, min, max) * 100) / 100;
+    if (normalized === valueRef.current) {
+      revert();
+      return;
+    }
+    const accepted = onCommitRef.current(normalized);
+    if (!accepted) {
+      revert();
+    } else {
+      const str = String(normalized);
+      draftRef.current = str;
+      setDraft(str);
+    }
+  };
+
+  useEffect(
+    () => () => {
+      if (!settledRef.current) {
+        commit();
+      }
+    },
+    [],
+  );
+
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      skipBlurRef.current = true;
+      commit();
+      e.currentTarget.blur();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      skipBlurRef.current = true;
+      revert();
+      e.currentTarget.blur();
+    }
+  };
+
+  const onBlur = () => {
+    if (skipBlurRef.current) {
+      skipBlurRef.current = false;
+      return;
+    }
+    commit();
+  };
+
+  return (
+    <div className="inspector__field">
+      <label className="inspector__label" htmlFor={id}>
+        {label}
+      </label>
+      <input
+        id={id}
+        className="inspector__input inspector__input--num"
+        type="number"
+        inputMode={integer ? "numeric" : "decimal"}
+        min={min}
+        max={max}
+        step={step}
+        value={draft}
+        onChange={(e) => {
+          draftRef.current = e.target.value;
+          settledRef.current = false;
+          setDraft(e.target.value);
+        }}
+        onKeyDown={onKeyDown}
+        onBlur={onBlur}
+      />
+    </div>
+  );
+}
+
+function UserIconCalibration({ userIcon }: { userIcon: UserIcon }) {
   const dispatch = useEditor((s) => s.dispatch);
-  const icon = getIcon(node.iconId);
+  const [overlapHint, setOverlapHint] = useState(false);
+
+  const apply = (nextIcon: UserIcon): boolean => {
+    const ok = dispatch((d, ctx) => updateUserIcon(d, ctx, nextIcon));
+    if (!ok) {
+      setOverlapHint(true);
+      return false;
+    }
+    setOverlapHint(false);
+    void usePersistence.getState().updateMyIcon(nextIcon);
+    return true;
+  };
+
+  return (
+    <div className="inspector__section">
+      <h3 className="inspector__section-title">Calibration</h3>
+      <NumericField
+        id="inspector-user-scale"
+        label="Scale"
+        value={userIcon.calibration.scale}
+        min={0.1}
+        max={5}
+        step={0.05}
+        onCommit={(scale) => apply({ ...userIcon, calibration: { ...userIcon.calibration, scale } })}
+      />
+      <div className="inspector__row">
+        <NumericField
+          id="inspector-user-dx"
+          label="Offset X"
+          value={userIcon.calibration.dx}
+          min={-500}
+          max={500}
+          step={1}
+          onCommit={(dx) => apply({ ...userIcon, calibration: { ...userIcon.calibration, dx } })}
+        />
+        <NumericField
+          id="inspector-user-dy"
+          label="Offset Y"
+          value={userIcon.calibration.dy}
+          min={-500}
+          max={500}
+          step={1}
+          onCommit={(dy) => apply({ ...userIcon, calibration: { ...userIcon.calibration, dy } })}
+        />
+      </div>
+      <div className="inspector__row">
+        <NumericField
+          id="inspector-user-w"
+          label="Footprint width"
+          value={userIcon.footprint.w}
+          min={1}
+          max={12}
+          step={1}
+          integer
+          onCommit={(w) => apply({ ...userIcon, footprint: { ...userIcon.footprint, w } })}
+        />
+        <NumericField
+          id="inspector-user-h"
+          label="Footprint height"
+          value={userIcon.footprint.h}
+          min={1}
+          max={12}
+          step={1}
+          integer
+          onCommit={(h) => apply({ ...userIcon, footprint: { ...userIcon.footprint, h } })}
+        />
+      </div>
+      {overlapHint ? (
+        <span className="inspector__hint inspector__hint--danger" role="status">
+          Footprint overlaps another node
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+function NodeInspector({ node, diagram }: { node: DiagramNode; diagram: Diagram }) {
+  const dispatch = useEditor((s) => s.dispatch);
+  const myIcons = usePersistence((s) => s.myIcons);
+  const [, iconsChanged] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => subscribeIcons(iconsChanged), []);
+
+  const icon = resolveDiagramIcon(diagram, node.iconId);
+  const rawUserId = parseUserIconId(node.iconId);
+  const userIcon =
+    rawUserId !== null
+      ? (findEmbeddedUserIcon(diagram, node.iconId) ?? myIcons.find((u) => u.id === rawUserId))
+      : undefined;
+  const stillAll = diagram.settings.stillAll;
 
   return (
     <>
@@ -368,25 +592,30 @@ function NodeInspector({ node, stillAll }: { node: DiagramNode; stillAll: boolea
           dispatch((d) => updateItem(d, node.id, { description: next }));
         }}
       />
-      <IntensitySlider node={node} />
-      <div className="inspector__field">
-        <div className="inspector__switch-row">
-          <span className="inspector__label" id="inspector-node-play-label">
-            Play
-          </span>
-          <button
-            type="button"
-            role="switch"
-            className="inspector__switch"
-            aria-labelledby="inspector-node-play-label"
-            aria-checked={node.play}
-            onClick={() => dispatch((d) => updateItem(d, node.id, { play: !node.play }))}
-          >
-            <span className="inspector__switch-thumb" aria-hidden="true" />
-          </button>
-        </div>
-        {stillAll && node.play ? <span className="inspector__hint">Paused while Still all is on</span> : null}
-      </div>
+      {icon?.kind !== "static" ? (
+        <>
+          <IntensitySlider node={node} />
+          <div className="inspector__field">
+            <div className="inspector__switch-row">
+              <span className="inspector__label" id="inspector-node-play-label">
+                Play
+              </span>
+              <button
+                type="button"
+                role="switch"
+                className="inspector__switch"
+                aria-labelledby="inspector-node-play-label"
+                aria-checked={node.play}
+                onClick={() => dispatch((d) => updateItem(d, node.id, { play: !node.play }))}
+              >
+                <span className="inspector__switch-thumb" aria-hidden="true" />
+              </button>
+            </div>
+            {stillAll && node.play ? <span className="inspector__hint">Paused while Still all is on</span> : null}
+          </div>
+        </>
+      ) : null}
+      {userIcon ? <UserIconCalibration userIcon={userIcon} /> : null}
     </>
   );
 }
@@ -517,7 +746,7 @@ export function Inspector() {
       {selected ? (
         <div key={selected.item.id} className="inspector__body">
           {selected.kind === "node" && (
-            <NodeInspector node={selected.item} stillAll={diagram.settings.stillAll} />
+            <NodeInspector node={selected.item} diagram={diagram} />
           )}
           {selected.kind === "connector" && <ConnectorInspector connector={selected.item} />}
           {selected.kind === "zone" && <ZoneInspector zone={selected.item} />}

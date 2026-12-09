@@ -78,18 +78,22 @@ afterEach(() => {
 });
 
 describe("LibraryPanel sections and search", () => {
-  it("lists icons under Hairline and Schloopy; hides the empty My icons section", () => {
+  it("lists icons under Hairline and Schloopy and always shows My icons with Import SVG", () => {
     render(<LibraryPanel />);
     const hairline = screen.getByRole("region", { name: "Hairline" });
     expect(within(hairline).getAllByRole("button").map((b) => b.dataset.iconId)).toEqual(["t/router", "t/cabinet"]);
     expect(within(screen.getByRole("region", { name: "Schloopy" })).getAllByRole("button")).toHaveLength(1);
-    expect(screen.queryByRole("region", { name: "My icons" })).toBeNull();
+    const myIcons = screen.getByRole("region", { name: "My icons" });
+    expect(within(myIcons).getByRole("button", { name: "Import SVG" })).toBeTruthy();
+    expect(myIcons.querySelectorAll(".library-item")).toHaveLength(0);
   });
 
-  it("shows a My icons section once a user icon exists", () => {
+  it("shows registered user icons in My icons alongside Import SVG", () => {
     render(<LibraryPanel />);
     act(() => registerIcons([icon("user/abc", "Mine", "user")]));
-    expect(within(screen.getByRole("region", { name: "My icons" })).getAllByRole("button")).toHaveLength(1);
+    const myIcons = screen.getByRole("region", { name: "My icons" });
+    expect(myIcons.querySelectorAll(".library-item")).toHaveLength(1);
+    expect(within(myIcons).getByRole("button", { name: "Import SVG" })).toBeTruthy();
     act(() => unregisterIcon("user/abc"));
   });
 
