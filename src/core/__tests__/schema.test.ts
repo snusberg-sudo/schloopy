@@ -77,6 +77,28 @@ describe("loadDiagram", () => {
     expect(loadDiagram(roundTrip(d)).ok).toBe(false);
   });
 
+  it("rejects duplicate userIcons ids with a clear error", () => {
+    const d = createDiagram("t");
+    d.userIcons = [
+      {
+        id: "dup",
+        name: "First",
+        svgDataUrl: "data:image/svg+xml;base64,PHN2Zy8+",
+        footprint: { w: 2, h: 2 },
+        calibration: { scale: 1, dx: 0, dy: 0 },
+      },
+      {
+        id: "dup",
+        name: "Second",
+        svgDataUrl: "data:image/svg+xml;base64,PHN2Zz48cmVjdC8+PC9zdmc+",
+        footprint: { w: 1, h: 1 },
+        calibration: { scale: 1, dx: 0, dy: 0 },
+      },
+    ];
+    const r = loadDiagram(roundTrip(d));
+    expect(r).toEqual({ ok: false, error: 'Duplicate user icon id "dup" in diagram.' });
+  });
+
   it("keeps a node with an unknown icon id unchanged", () => {
     const d = createDiagram("t");
     d.nodes = [node("a", "gone/x")];

@@ -66,6 +66,11 @@ function SegmentedOptionGroup<T extends string | number>({
   );
 }
 
+const MODAL_FOCUSABLE =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const MODAL_CONTROL =
+  "button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])";
+
 /** Modal dialog for exporting the diagram (or selection) as static SVG or PNG. */
 export function ExportDialog() {
   const open = useExportDialog((s) => s.open);
@@ -100,7 +105,8 @@ export function ExportDialog() {
   }, [hasSelection, scope]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || mode !== "edit") return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     firstBtnRef.current?.focus();
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -113,29 +119,54 @@ export function ExportDialog() {
         return;
       }
       if (e.key === "Tab" && dialogRef.current) {
-        const focusable = [
-          ...dialogRef.current.querySelectorAll<HTMLElement>("button:not([disabled])"),
-        ];
-        if (focusable.length === 0) return;
+        const focusable = [...dialogRef.current.querySelectorAll<HTMLElement>(MODAL_FOCUSABLE)];
+        if (focusable.length === 0) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
         const first = focusable[0]!;
         const last = focusable[focusable.length - 1]!;
-        if (e.shiftKey && document.activeElement === first) {
+        const active = document.activeElement as HTMLElement | null;
+        const inside = active !== null && dialogRef.current.contains(active) && focusable.includes(active);
+        if (!inside) {
           e.preventDefault();
+          e.stopPropagation();
+          (e.shiftKey ? last : first).focus();
+        } else if (e.shiftKey && active === first) {
+          e.preventDefault();
+          e.stopPropagation();
           last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
+        } else if (!e.shiftKey && active === last) {
           e.preventDefault();
+          e.stopPropagation();
           first.focus();
         }
         return;
       }
-      if (e.key !== "Enter" && e.key !== " ") {
-        e.stopPropagation();
+      if (e.key === " " || e.code === "Space" || e.key === "Enter") {
+        const inControl =
+          e.target instanceof HTMLElement &&
+          dialogRef.current !== null &&
+          dialogRef.current.contains(e.target) &&
+          e.target.matches(MODAL_CONTROL);
+        if (!inControl) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        return;
       }
+      e.stopPropagation();
     };
 
     window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [open, closeDialog]);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+      if (previousFocus && previousFocus !== document.body && previousFocus.isConnected) {
+        previousFocus.focus();
+      }
+    };
+  }, [open, mode, closeDialog]);
 
   if (!open || mode !== "edit") return null;
 

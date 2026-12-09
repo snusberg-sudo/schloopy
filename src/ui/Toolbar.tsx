@@ -5,6 +5,7 @@ import {
   type ChangeEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { setSettings, setTitle } from "../core/commands";
 import { canRedo, canUndo } from "../core/history";
@@ -183,6 +184,7 @@ function DropdownMenu({
   label,
   trigger,
   triggerClassName,
+  triggerRef: externalTriggerRef,
   open,
   onOpenChange,
   children,
@@ -190,12 +192,14 @@ function DropdownMenu({
   label: string;
   trigger: ReactNode;
   triggerClassName?: string;
+  triggerRef?: RefObject<HTMLButtonElement | null>;
   open: boolean;
   onOpenChange: (next: boolean) => void;
   children: ReactNode;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const internalTriggerRef = useRef<HTMLButtonElement>(null);
+  const triggerRef = externalTriggerRef ?? internalTriggerRef;
   const menuRef = useRef<HTMLDivElement>(null);
   const onOpenChangeRef = useRef(onOpenChange);
   onOpenChangeRef.current = onOpenChange;
@@ -230,6 +234,11 @@ function DropdownMenu({
   }, [open]);
 
   const onMenuKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     const items = [
       ...(menuRef.current?.querySelectorAll<HTMLElement>(
         '[role="menuitem"]:not([disabled]), [role="menuitemradio"]:not([disabled])',
@@ -296,6 +305,8 @@ export function Toolbar() {
   const [svgInputKey, setSvgInputKey] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const svgInputRef = useRef<HTMLInputElement>(null);
+  const themeTriggerRef = useRef<HTMLButtonElement>(null);
+  const fileTriggerRef = useRef<HTMLButtonElement>(null);
   const diagram = history.present;
   const editing = mode === "edit";
 
@@ -337,39 +348,44 @@ export function Toolbar() {
     if (!file) return;
 
     void (async () => {
-      const result = await readDiagramFile(file);
-      if (!result.ok) {
-        useToast.getState().push({ tone: "error", message: result.error });
-        return;
-      }
-      await usePersistence.getState().importDiagram(result.diagram);
-      if (result.warnings.length === 1) {
-        useToast.getState().push({ tone: "warning", message: result.warnings[0]! });
-      } else if (result.warnings.length > 1) {
-        useToast.getState().push({
-          tone: "warning",
-          message: `Opened with ${result.warnings.length} warnings`,
-          details: result.warnings,
-        });
-      }
-      if (result.diagram.userIcons.length > 0) {
-        const fileIcons = result.diagram.userIcons;
-        const { add } = mergeFileIcons(usePersistence.getState().myIcons, fileIcons);
-        if (add.length > 0) {
-          const countLabel = add.length === 1 ? "1 custom icon" : `${add.length} custom icons`;
+      try {
+        const result = await readDiagramFile(file);
+        if (!result.ok) {
+          useToast.getState().push({ tone: "error", message: result.error });
+          return;
+        }
+        await usePersistence.getState().importDiagram(result.diagram);
+        if (result.warnings.length === 1) {
+          useToast.getState().push({ tone: "warning", message: result.warnings[0]! });
+        } else if (result.warnings.length > 1) {
           useToast.getState().push({
-            tone: "info",
-            message: `This diagram includes ${countLabel}.`,
-            durationMs: 0,
-            action: {
-              label: "Add to My icons",
-              onClick: () => {
-                const { add: fresh } = mergeFileIcons(usePersistence.getState().myIcons, fileIcons);
-                void usePersistence.getState().addMyIcons(fresh);
-              },
-            },
+            tone: "warning",
+            message: `Opened with ${result.warnings.length} warnings`,
+            details: result.warnings,
           });
         }
+        if (result.diagram.userIcons.length > 0) {
+          const fileIcons = result.diagram.userIcons;
+          const { add } = mergeFileIcons(usePersistence.getState().myIcons, fileIcons);
+          if (add.length > 0) {
+            const countLabel = add.length === 1 ? "1 custom icon" : `${add.length} custom icons`;
+            useToast.getState().push({
+              tone: "info",
+              message: `This diagram includes ${countLabel}.`,
+              durationMs: 0,
+              action: {
+                label: "Add to My icons",
+                onClick: () => {
+                  const { add: fresh } = mergeFileIcons(usePersistence.getState().myIcons, fileIcons);
+                  void usePersistence.getState().addMyIcons(fresh);
+                },
+              },
+            });
+          }
+        }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : "Could not open diagram file.";
+        useToast.getState().push({ tone: "error", message });
       }
     })();
   };
@@ -479,6 +495,7 @@ export function Toolbar() {
           label="Theme"
           trigger={ICONS.theme}
           triggerClassName="toolbar__btn toolbar__icon-btn"
+          triggerRef={themeTriggerRef}
           open={openMenu === "theme"}
           onOpenChange={(next) => setOpenMenu(next ? "theme" : null)}
         >
@@ -494,6 +511,7 @@ export function Toolbar() {
                 onClick={() => {
                   dispatch((d) => setSettings(d, { theme: opt.value }));
                   setOpenMenu(null);
+                  themeTriggerRef.current?.focus();
                 }}
               >
                 <span className="toolbar__menu-check">{checked ? ICONS.check : null}</span>
@@ -513,6 +531,7 @@ export function Toolbar() {
               </>
             }
             triggerClassName="toolbar__btn toolbar__text-btn"
+            triggerRef={fileTriggerRef}
             open={openMenu === "file"}
             onOpenChange={(next) => setOpenMenu(next ? "file" : null)}
           >
@@ -546,6 +565,7 @@ export function Toolbar() {
               className="toolbar__menu-item"
               onClick={() => {
                 setOpenMenu(null);
+                fileTriggerRef.current?.focus();
                 useExportDialog.getState().openDialog();
               }}
             >

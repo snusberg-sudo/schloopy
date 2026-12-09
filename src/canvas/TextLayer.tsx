@@ -34,6 +34,14 @@ export function stopTextEdit(id?: string): void {
   }
 }
 
+useEditor.subscribe((state, prev) => {
+  const diagramChanged =
+    state.history.present.id !== prev.history.present.id || state.loadCount !== prev.loadCount;
+  if (diagramChanged || (prev.mode === "edit" && state.mode !== "edit")) {
+    stopTextEdit();
+  }
+});
+
 let lastTextPress: { id: string; time: number; x: number; y: number } | null = null;
 
 /**
@@ -132,7 +140,11 @@ export function useTextTool(isPanHeld: () => boolean) {
 function InlineTextEditor({ label }: { label: TextLabel }) {
   const [draft, setDraft] = useState(label.text);
   const draftRef = useRef(label.text);
+  const initialTextRef = useRef(label.text);
+  const startDiagramIdRef = useRef(useEditor.getState().history.present.id);
+  const startLoadCountRef = useRef(useEditor.getState().loadCount);
   const doneRef = useRef(false);
+  const mountedRef = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -142,26 +154,68 @@ function InlineTextEditor({ label }: { label: TextLabel }) {
     el.select();
   }, []);
 
-  const commit = () => {
+  const commit = useCallback(() => {
     if (doneRef.current) return;
     doneRef.current = true;
-    const trimmed = draftRef.current.trim();
     stopTextEdit(label.id);
-    if (trimmed === "") {
-      useEditor.getState().dispatch((d) => deleteItems(d, [label.id]));
-    } else if (trimmed !== label.text) {
-      useEditor.getState().dispatch((d) => updateItem(d, label.id, { text: trimmed }));
+    const editor = useEditor.getState();
+    if (
+      editor.history.present.id !== startDiagramIdRef.current ||
+      editor.loadCount !== startLoadCountRef.current
+    ) {
+      return;
     }
-  };
+    const trimmed = draftRef.current.trim();
+    if (trimmed === "") {
+      editor.dispatch((d) => deleteItems(d, [label.id]));
+    } else if (trimmed !== initialTextRef.current) {
+      editor.dispatch((d) => updateItem(d, label.id, { text: trimmed }));
+    }
+  }, [label.id]);
 
   const cancel = () => {
     if (doneRef.current) return;
     doneRef.current = true;
     stopTextEdit(label.id);
-    if (label.text.trim() === "") {
-      useEditor.getState().dispatch((d) => deleteItems(d, [label.id]));
+    const editor = useEditor.getState();
+    if (
+      editor.history.present.id !== startDiagramIdRef.current ||
+      editor.loadCount !== startLoadCountRef.current
+    ) {
+      return;
+    }
+    if (initialTextRef.current.trim() === "") {
+      editor.dispatch((d) => deleteItems(d, [label.id]));
     }
   };
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const unsub = useEditor.subscribe((state, prev) => {
+      if (doneRef.current) return;
+      if (
+        state.history.present.id !== startDiagramIdRef.current ||
+        state.loadCount !== startLoadCountRef.current
+      ) {
+        doneRef.current = true;
+        stopTextEdit(label.id);
+        return;
+      }
+      if (prev.mode === "edit" && state.mode !== "edit") {
+        commit();
+      }
+    });
+    return () => {
+      unsub();
+      mountedRef.current = false;
+      // StrictMode-safe fallback: commits/cleans up if unmounted without settling on the same diagram.
+      queueMicrotask(() => {
+        if (!mountedRef.current && !doneRef.current) {
+          commit();
+        }
+      });
+    };
+  }, [label.id, commit]);
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {

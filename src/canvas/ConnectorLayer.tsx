@@ -14,7 +14,13 @@ import { resolveDiagramIcon } from "../icons/myIcons";
 import { subscribeIcons } from "../icons/registry";
 import { useEditor } from "../store/editorStore";
 import "../styles/flow.css";
-import { connectorRoute, nodeCentre, startWaypointDrag, useConnectorGesture } from "./connectorTool";
+import {
+  cancelWaypointDrag,
+  connectorRoute,
+  nodeCentre,
+  startWaypointDrag,
+  useConnectorGesture,
+} from "./connectorTool";
 import { ARROW_DELTAS } from "./placement";
 import "./ConnectorLayer.css";
 
@@ -188,10 +194,21 @@ export function ConnectorMarks() {
   const mode = useEditor((s) => s.mode);
   const selection = useEditor((s) => s.selection);
   const diagram = useEditor((s) => s.history.present);
+  const loadCount = useEditor((s) => s.loadCount);
   const zoom = useEditor((s) => s.view.zoom);
   const connect = useConnectorGesture((s) => s.connect);
   const drag = useConnectorGesture((s) => s.waypoint);
   const pendingFocus = useRef<PendingFocus | null>(null);
+
+  useEffect(() => {
+    if (mode !== "edit") cancelWaypointDrag();
+  }, [mode]);
+
+  useEffect(() => {
+    cancelWaypointDrag();
+  }, [diagram.id, loadCount]);
+
+  useEffect(() => () => cancelWaypointDrag(), []);
 
   useLayoutEffect(() => {
     const target = pendingFocus.current;

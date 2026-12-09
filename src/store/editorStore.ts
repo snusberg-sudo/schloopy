@@ -16,6 +16,8 @@ type EditorState = {
   view: View;
   /** True during a pan, wheel-zoom burst or drag; the canvas pauses figure animation meanwhile. */
   interacting: boolean;
+  /** Monotonic counter incremented on every `loadDiagram` call (including same-id conflict reloads). */
+  loadCount: number;
   /** Commit the command's result. A returned null is a refusal (false, history untouched);
    * the same reference is a no-op (true, no history entry). */
   dispatch(fn: (d: Diagram, ctx: CommandCtx) => Diagram | null): boolean;
@@ -52,6 +54,7 @@ export const useEditor = create<EditorState>()((set, get) => ({
   tool: "select",
   view: { panX: 0, panY: 0, zoom: 1 },
   interacting: false,
+  loadCount: 0,
 
   dispatch(fn) {
     const { history } = get();
@@ -70,7 +73,13 @@ export const useEditor = create<EditorState>()((set, get) => ({
   setTool: (tool) => set({ tool }),
   setView: (view) => set({ view }),
   setInteracting: (interacting) => set({ interacting }),
-  loadDiagram: (d) => set({ history: createHistory(d), selection: [], view: d.view }),
+  loadDiagram: (d) =>
+    set((s) => ({
+      history: createHistory(d),
+      selection: [],
+      view: d.view,
+      loadCount: s.loadCount + 1,
+    })),
 }));
 
 /** The diagram being edited. */

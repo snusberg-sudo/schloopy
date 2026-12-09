@@ -43,10 +43,9 @@ export type LocalDb = {
 
 /** Opens the local IndexedDB database, or returns null when storage is unavailable. */
 export async function openLocalDb(): Promise<LocalDb | null> {
-  if (typeof indexedDB === "undefined") return null;
-
   let db: IDBPDatabase<SchloopyDB>;
   try {
+    if (typeof indexedDB === "undefined" || !indexedDB) return null;
     db = await openDB<SchloopyDB>(DB_NAME, DB_VERSION, {
       upgrade(database) {
         if (!database.objectStoreNames.contains("diagrams")) {

@@ -104,6 +104,14 @@ export function loadDiagram(raw: unknown): LoadResult {
     seen.add(id);
   }
 
+  const seenUserIcons = new Set<string>();
+  for (const u of diagram.userIcons) {
+    if (seenUserIcons.has(u.id)) {
+      return { ok: false, error: `Duplicate user icon id "${u.id}" in diagram.` };
+    }
+    seenUserIcons.add(u.id);
+  }
+
   const nodeIds = new Set(diagram.nodes.map((n) => n.id));
   const warnings: string[] = [];
   const connectors = diagram.connectors.filter((c) => {

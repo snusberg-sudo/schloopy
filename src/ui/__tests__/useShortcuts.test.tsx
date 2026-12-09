@@ -304,4 +304,40 @@ describe("useShortcuts", () => {
       button.removeEventListener("keydown", prevent);
     }
   });
+
+  it("ignores keyboard shortcuts when focus/target is inside an open [role='menu']", () => {
+    const menu = document.createElement("div");
+    menu.setAttribute("role", "menu");
+    const item = document.createElement("button");
+    item.setAttribute("role", "menuitem");
+    menu.append(item);
+    document.body.append(menu);
+    item.focus();
+    try {
+      const history = state().history;
+      const keys: [string, KeyboardEventInit][] = [
+        ["Delete", {}],
+        ["Backspace", {}],
+        ["ArrowLeft", {}],
+        ["ArrowRight", {}],
+        ["v", {}],
+        ["c", {}],
+        ["z", {}],
+        ["t", {}],
+        ["a", { metaKey: true }],
+        ["d", { ctrlKey: true }],
+        ["z", { metaKey: true }],
+      ];
+      for (const [key, init] of keys) {
+        expect(press(key, init, item).defaultPrevented).toBe(false);
+      }
+      expect(nodes()).toHaveLength(1);
+      expect(tileOf(id)).toEqual({ x: 3, y: 3 });
+      expect(state().selection).toEqual([id]);
+      expect(state().tool).toBe("select");
+      expect(state().history).toBe(history);
+    } finally {
+      menu.remove();
+    }
+  });
 });

@@ -124,7 +124,11 @@ export const usePersistence = create<PersistenceState>()((set, get) => ({
     const fresh = createDiagram(DEFAULT_TITLE);
     const { db } = get();
     if (db) {
-      await persistDiagram(db, fresh);
+      const saved = await persistDiagram(db, fresh);
+      if (saved === null) {
+        memoryDiagrams.set(fresh.id, fresh);
+        upsertSummary(fresh.id, fresh.title, Date.now());
+      }
       writeLastDiagramId(fresh.id);
     } else {
       memoryDiagrams.set(fresh.id, fresh);
@@ -146,12 +150,21 @@ export const usePersistence = create<PersistenceState>()((set, get) => ({
 
     let loaded: Diagram | null = null;
     if (db) {
-      loaded = await db.getDiagram(id);
+      try {
+        loaded = await db.getDiagram(id);
+      } catch {
+        set({ storageError: true });
+        loaded = memoryDiagrams.get(id) ?? null;
+      }
       if (loaded) {
-        const list = await db.listDiagrams();
-        const meta = list.find((item) => item.id === id);
-        if (meta) knownUpdatedAt.set(id, meta.updatedAt);
-        set({ diagrams: list });
+        try {
+          const list = await db.listDiagrams();
+          const meta = list.find((item) => item.id === id);
+          if (meta) knownUpdatedAt.set(id, meta.updatedAt);
+          set({ diagrams: list });
+        } catch {
+          set({ storageError: true });
+        }
         writeLastDiagramId(id);
       }
     } else {
@@ -181,10 +194,20 @@ export const usePersistence = create<PersistenceState>()((set, get) => ({
 
     const { db } = get();
     if (db) {
-      const target = await db.getDiagram(id);
+      let target: Diagram | null;
+      try {
+        target = await db.getDiagram(id);
+      } catch {
+        set({ storageError: true });
+        target = memoryDiagrams.get(id) ?? null;
+      }
       if (!target) return;
       const renamed = setTitle(target, trimmed);
-      await persistDiagram(db, renamed);
+      const saved = await persistDiagram(db, renamed);
+      if (saved === null) {
+        memoryDiagrams.set(id, renamed);
+        upsertSummary(id, renamed.title, Date.now());
+      }
     } else {
       const target = memoryDiagrams.get(id);
       if (!target) return;
@@ -203,7 +226,12 @@ export const usePersistence = create<PersistenceState>()((set, get) => ({
     if (editor.history.present.id === id) {
       source = { ...editor.history.present, view: editor.view };
     } else if (db) {
-      source = await db.getDiagram(id);
+      try {
+        source = await db.getDiagram(id);
+      } catch {
+        set({ storageError: true });
+        source = memoryDiagrams.get(id) ?? null;
+      }
     } else {
       source = memoryDiagrams.get(id) ?? null;
     }
@@ -216,7 +244,11 @@ export const usePersistence = create<PersistenceState>()((set, get) => ({
     };
 
     if (db) {
-      await persistDiagram(db, copy);
+      const saved = await persistDiagram(db, copy);
+      if (saved === null) {
+        memoryDiagrams.set(copy.id, copy);
+        upsertSummary(copy.id, copy.title, Date.now());
+      }
       writeLastDiagramId(copy.id);
     } else {
       memoryDiagrams.set(copy.id, copy);
@@ -257,7 +289,17 @@ export const usePersistence = create<PersistenceState>()((set, get) => ({
     set({ conflict: null, diagrams: remaining });
 
     for (const candidate of remaining) {
-      const next = db ? await db.getDiagram(candidate.id) : (memoryDiagrams.get(candidate.id) ?? null);
+      let next: Diagram | null = null;
+      if (db) {
+        try {
+          next = await db.getDiagram(candidate.id);
+        } catch {
+          set({ storageError: true });
+          next = memoryDiagrams.get(candidate.id) ?? null;
+        }
+      } else {
+        next = memoryDiagrams.get(candidate.id) ?? null;
+      }
       if (next) {
         knownUpdatedAt.set(candidate.id, candidate.updatedAt);
         if (db) writeLastDiagramId(candidate.id);
@@ -268,7 +310,11 @@ export const usePersistence = create<PersistenceState>()((set, get) => ({
 
     const fresh = createDiagram(DEFAULT_TITLE);
     if (db) {
-      await persistDiagram(db, fresh);
+      const saved = await persistDiagram(db, fresh);
+      if (saved === null) {
+        memoryDiagrams.set(fresh.id, fresh);
+        upsertSummary(fresh.id, fresh.title, Date.now());
+      }
       writeLastDiagramId(fresh.id);
     } else {
       memoryDiagrams.set(fresh.id, fresh);
@@ -287,6 +333,7 @@ export const usePersistence = create<PersistenceState>()((set, get) => ({
         existing = await db.listDiagrams();
         set({ diagrams: existing });
       } catch {
+        set({ storageError: true });
         existing = get().diagrams;
       }
     } else {
@@ -305,7 +352,11 @@ export const usePersistence = create<PersistenceState>()((set, get) => ({
     };
 
     if (db) {
-      await persistDiagram(db, imported);
+      const saved = await persistDiagram(db, imported);
+      if (saved === null) {
+        memoryDiagrams.set(imported.id, imported);
+        upsertSummary(imported.id, imported.title, Date.now());
+      }
       writeLastDiagramId(imported.id);
     } else {
       memoryDiagrams.set(imported.id, imported);
@@ -327,13 +378,17 @@ export const usePersistence = create<PersistenceState>()((set, get) => ({
       return;
     }
 
-    const [latest, list] = await Promise.all([db.getDiagram(id), db.listDiagrams()]);
-    const meta = list.find((item) => item.id === id);
-    knownUpdatedAt.set(id, Math.max(updatedAt, meta?.updatedAt ?? 0));
-    set({ conflict: null, diagrams: list });
+    try {
+      const [latest, list] = await Promise.all([db.getDiagram(id), db.listDiagrams()]);
+      const meta = list.find((item) => item.id === id);
+      knownUpdatedAt.set(id, Math.max(updatedAt, meta?.updatedAt ?? 0));
+      set({ conflict: null, diagrams: list });
 
-    if (latest) {
-      loadIntoEditor(latest);
+      if (latest) {
+        loadIntoEditor(latest);
+      }
+    } catch {
+      set({ storageError: true, conflict: null });
     }
   },
 

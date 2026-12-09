@@ -1,11 +1,14 @@
 import { cleanup, createEvent, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { addNode } from "../../core/commands";
-import { createDiagram } from "../../core/model";
+import { createDiagram, type UserIcon } from "../../core/model";
+import { resolveDiagramIcon, syncMyIconsToRegistry } from "../../icons/myIcons";
 import { allIcons, registerIcons, unregisterIcon } from "../../icons/registry";
 import type { IconDefinition } from "../../icons/types";
+import { resetPersistenceForTests, usePersistence } from "../../persistence/persistenceStore";
 import { useEditor } from "../../store/editorStore";
 import { ICON_DRAG_TYPE, useIconDrag } from "../iconDrag";
+import { placeIconNearCentre } from "../placeIcon";
 import { Viewport } from "../Viewport";
 
 const FAKE: IconDefinition = {
@@ -33,15 +36,16 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   useIconDrag.getState().end();
+  resetPersistenceForTests();
   unregisterIcon("t/box");
   registerIcons(saved);
 });
 
 const canvas = () => screen.getByTestId("canvas");
-const dataTransfer = (types: string[] = [ICON_DRAG_TYPE]) => ({
+const dataTransfer = (types: string[] = [ICON_DRAG_TYPE], id = "t/box") => ({
   types,
   dropEffect: "none",
-  getData: (t: string) => (t === ICON_DRAG_TYPE ? "t/box" : ""),
+  getData: (t: string) => (t === ICON_DRAG_TYPE ? id : ""),
 });
 /** Pointer position that centres a 2x2 footprint on tile (x, y): screen of world (x+1, y+1). */
 const at = (x: number, y: number) => ({ clientX: (x - y) * 64, clientY: (x + y + 2) * 32 });
@@ -109,5 +113,80 @@ describe("drop", () => {
     useEditor.getState().setMode("view");
     drag("drop", { dataTransfer: dataTransfer(), ...at(3, 2) });
     expect(nodes()).toHaveLength(0);
+  });
+
+  it("isolates a colliding My icon from a different embedded diagram icon during ghost preview, drop, and centre placement", () => {
+    const SVG_A = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxyZWN0Lz48L3N2Zz4=";
+    const SVG_B = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxjaXJjbGUvPjwvc3ZnPg==";
+
+    const myIconA: UserIcon = {
+      id: "x",
+      name: "My Icon A",
+      svgDataUrl: SVG_A,
+      footprint: { w: 1, h: 1 },
+      calibration: { scale: 1, dx: 0, dy: 0 },
+    };
+    const embeddedIconB: UserIcon = {
+      id: "x",
+      name: "Embedded Icon B",
+      svgDataUrl: SVG_B,
+      footprint: { w: 3, h: 3 },
+      calibration: { scale: 1, dx: 0, dy: 0 },
+    };
+
+    // Register My icon A in persistence + registry.
+    usePersistence.setState({ myIcons: [myIconA] });
+    syncMyIconsToRegistry([myIconA]);
+
+    // Active diagram already embeds id "x" with different SVG_B (3x3) and has a node at (0,0) covering 0..2, 0..2.
+    useEditor.getState().loadDiagram({
+      ...createDiagram("Imported"),
+      userIcons: [embeddedIconB],
+      nodes: [
+        {
+          id: "existing",
+          iconId: "user/x",
+          tile: { x: 0, y: 0 },
+          intensity: 0.5,
+          play: false,
+        },
+      ],
+    });
+
+    // Drag My icon A ("user/x", 1x1) over tile (3, 0): centre of 1x1 at (3,0) is world (3.5, 0.5) -> screen (192, 128).
+    useIconDrag.getState().start("user/x");
+    drag("dragOver", { dataTransfer: dataTransfer([ICON_DRAG_TYPE], "user/x"), clientX: 192, clientY: 128 });
+    const ghost = screen.getByTestId("drop-ghost");
+    expect(ghost.dataset.tile).toBe("3,0");
+    expect(ghost.dataset.ok).toBe("true");
+
+    // Drop My icon A at (3, 0): must mint a fresh user icon id, embed SVG_A, and preserve SVG_B for existing node.
+    drag("drop", { dataTransfer: dataTransfer([ICON_DRAG_TYPE], "user/x"), clientX: 192, clientY: 128 });
+    const d1 = useEditor.getState().history.present;
+    expect(d1.nodes).toHaveLength(2);
+    const dropped = d1.nodes[1]!;
+    expect(dropped.tile).toEqual({ x: 3, y: 0 });
+    expect(dropped.iconId).not.toBe("user/x");
+    expect(dropped.iconId.startsWith("user/")).toBe(true);
+
+    // Existing embedded icon B stays intact and resolves to Embedded Icon B.
+    expect(d1.userIcons).toHaveLength(2);
+    expect(d1.userIcons.find((u) => u.id === "x")?.svgDataUrl).toBe(SVG_B);
+    expect(resolveDiagramIcon(d1, "user/x")?.name).toBe("Embedded Icon B");
+
+    // Newly dropped node resolves to My Icon A (SVG_A, 1x1).
+    const resolvedDropped = resolveDiagramIcon(d1, dropped.iconId);
+    expect(resolvedDropped?.name).toBe("My Icon A");
+    expect(resolvedDropped?.footprint).toEqual({ w: 1, h: 1 });
+    const freshEmbedded = d1.userIcons.find((u) => `user/${u.id}` === dropped.iconId);
+    expect(freshEmbedded?.svgDataUrl).toBe(SVG_A);
+
+    // Double-click / Enter placement (placeIconNearCentre) also uses My Icon A and mints a non-colliding id.
+    expect(placeIconNearCentre("user/x")).toBe(true);
+    const d2 = useEditor.getState().history.present;
+    expect(d2.nodes).toHaveLength(3);
+    const centred = d2.nodes[2]!;
+    expect(centred.iconId).not.toBe("user/x");
+    expect(resolveDiagramIcon(d2, centred.iconId)?.name).toBe("My Icon A");
   });
 });

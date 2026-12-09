@@ -110,4 +110,32 @@ describe("NodePopover", () => {
     fireEvent.click(document.querySelector("[data-node-id='n1']")!);
     expect(screen.queryByTestId("node-popover")).toBeNull();
   });
+
+  it("closes automatically when loadDiagram switches diagrams", () => {
+    render(
+      <>
+        <NodeLayer />
+        <NodePopover />
+      </>,
+    );
+    fireEvent.click(document.querySelector("[data-node-id='n1']")!);
+    expect(screen.getByTestId("node-popover")).toBeTruthy();
+
+    act(() =>
+      useEditor.getState().loadDiagram({
+        ...createDiagram("Second"),
+        nodes: [
+          {
+            id: "n1",
+            iconId: "test/pop",
+            tile: { x: 0, y: 0 },
+            label: "Other Gateway",
+            intensity: 0.5,
+            play: false,
+          },
+        ],
+      }),
+    );
+    expect(screen.queryByTestId("node-popover")).toBeNull();
+  });
 });

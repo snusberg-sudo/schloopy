@@ -109,6 +109,8 @@ export function useConnectTool(isPanHeld: () => boolean) {
       if (source?.kind !== "node") return;
 
       e.currentTarget.setPointerCapture(e.pointerId);
+      const startDiagramId = editor.history.present.id;
+      const startLoadCount = editor.loadCount;
       const start = { x: e.clientX, y: e.clientY };
       let dragging = false;
 
@@ -120,7 +122,14 @@ export function useConnectTool(isPanHeld: () => boolean) {
       };
 
       const end = (ev: PointerEvent | null) => {
-        const target = ev && dragging ? read(ev).target : null;
+        const state = useEditor.getState();
+        const canCommit =
+          ev !== null &&
+          dragging &&
+          state.mode === "edit" &&
+          state.history.present.id === startDiagramId &&
+          state.loadCount === startLoadCount;
+        const target = canCommit ? read(ev).target : null;
         stop.current?.();
         if (!target) return;
         let id = "";
@@ -157,6 +166,11 @@ export function useConnectTool(isPanHeld: () => boolean) {
 
 let stopWaypointDrag: (() => void) | null = null;
 
+/** Cancels any active waypoint handle drag and removes its window listeners. */
+export function cancelWaypointDrag(): void {
+  stopWaypointDrag?.();
+}
+
 /**
  * Drag a waypoint handle to another tile: the route follows live, and one undo step commits on
  * release. Escape cancels. Call from the handle's pointerdown.
@@ -167,12 +181,21 @@ export function startWaypointDrag(e: ReactPointerEvent<HTMLElement>, connectorId
   e.stopPropagation();
   e.currentTarget.focus();
   e.currentTarget.setPointerCapture(e.pointerId);
+  const startDiagramId = editor.history.present.id;
+  const startLoadCount = editor.loadCount;
   const start = { x: e.clientX, y: e.clientY };
   let dragging = false;
   let tile: Tile | null = null;
 
   const end = (ev: PointerEvent | null) => {
-    const landed = ev && dragging ? tile : null;
+    const state = useEditor.getState();
+    const canCommit =
+      ev !== null &&
+      dragging &&
+      state.mode === "edit" &&
+      state.history.present.id === startDiagramId &&
+      state.loadCount === startLoadCount;
+    const landed = canCommit ? tile : null;
     stopWaypointDrag?.();
     if (landed) useEditor.getState().dispatch((d) => moveWaypoint(d, connectorId, index, landed));
   };

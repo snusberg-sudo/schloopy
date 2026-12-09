@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addNode, setTitle } from "../../core/commands";
 import { createDiagram } from "../../core/model";
 import { NodeLayer } from "../../canvas/NodeLayer";
+import { Viewport } from "../../canvas/Viewport";
 import { useExportRest } from "../../canvas/nodeRuntime";
 import { registerIcons, unregisterIcon } from "../../icons/registry";
 import type { IconDefinition, IconOptions } from "../../icons/types";
@@ -204,5 +205,51 @@ describe("ExportDialog and export flow", () => {
     expect(lastUpdatedOpts).toEqual({ play: true });
     expect(useToast.getState().toasts[0]?.message).toBe("Exported my-aws-prod.svg");
     expect(screen.queryByRole("dialog", { name: "Export image" })).toBeNull();
+  });
+
+  it("traps Tab even when focus moves outside buttons, blocks Space canvas pan, and restores focus on close", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <Viewport />
+        <Toolbar />
+        <ExportDialog />
+      </>,
+    );
+
+    const fileTrigger = screen.getByRole("button", { name: "File" });
+    await user.click(fileTrigger);
+    await user.click(screen.getByRole("menuitem", { name: "Export image" }));
+
+    const svgBtn = screen.getByRole("button", { name: "SVG" });
+    const exportBtn = screen.getByRole("button", { name: "Export" });
+    expect(document.activeElement).toBe(svgBtn);
+
+    // Shift+Tab from first wraps to last; Tab from last wraps to first.
+    fireEvent.keyDown(svgBtn, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(exportBtn);
+    fireEvent.keyDown(exportBtn, { key: "Tab" });
+    expect(document.activeElement).toBe(svgBtn);
+
+    // Clicking disabled Selection button or dialog body drops activeElement to body; Tab/Shift+Tab pull back inside.
+    svgBtn.blur();
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    expect(document.activeElement).toBe(svgBtn);
+
+    svgBtn.blur();
+    fireEvent.keyDown(document.body, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(exportBtn);
+
+    // Space when activeElement is outside a button does NOT activate Viewport pan mode.
+    exportBtn.blur();
+    fireEvent.keyDown(document.body, { key: " ", code: "Space" });
+    expect(screen.getByTestId("canvas").getAttribute("data-cursor")).toBeNull();
+    fireEvent.keyUp(document.body, { key: " ", code: "Space" });
+
+    // Cancel restores focus to the File trigger button.
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog", { name: "Export image" })).toBeNull();
+    expect(document.activeElement).toBe(fileTrigger);
   });
 });

@@ -20,11 +20,15 @@ const WHEEL_IDLE_MS = 150;
 
 type PanDrag = { pointerId: number; startX: number; startY: number; panX: number; panY: number };
 
-/** Elements that use Space themselves: typing, or activating a focused control. */
-const SPACE_OWNERS = "button, a[href], [role='button'], summary, select, input, textarea, [contenteditable]:not([contenteditable='false'])";
+/** Elements that use Space themselves: typing, menu navigation, or activating a focused control. */
+const SPACE_OWNERS =
+  "button, a[href], [role='button'], [role='menu'], summary, select, input, textarea, [contenteditable]:not([contenteditable='false'])";
 
 const ownsSpace = (t: EventTarget | null): boolean =>
   t instanceof HTMLElement && (t.isContentEditable || t.closest(SPACE_OWNERS) !== null);
+
+const hasModalDialog = (): boolean =>
+  document.querySelector('[role="dialog"][aria-modal="true"]') !== null;
 
 /** The full-bleed canvas: pan (space+drag or middle-drag), wheel zoom around the cursor, and the grid. */
 export function Viewport({ children }: { children?: ReactNode }) {
@@ -48,7 +52,7 @@ export function Viewport({ children }: { children?: ReactNode }) {
       setSpaceDown(down);
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code !== "Space" || ownsSpace(e.target)) return;
+      if (e.code !== "Space" || ownsSpace(e.target) || hasModalDialog()) return;
       e.preventDefault();
       setSpace(true);
     };

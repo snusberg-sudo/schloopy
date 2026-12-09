@@ -416,6 +416,62 @@ describe("waypoint handles", () => {
     expect(connectorTarget).not.toBeNull();
     expect(document.activeElement).toBe(connectorTarget);
   });
+
+  it("cancels an in-flight waypoint drag on View mode switch, diagram switch, or unmount", () => {
+    const startDrag = () => {
+      act(() => editor().setMode("edit"));
+      load([{ waypoints: wps }]);
+      const view = render(<Host />);
+      act(() => editor().select(["k0"]));
+      const h = screen.getByRole("button", { name: "Waypoint 1" });
+      fireEvent.pointerDown(h, { button: 0, pointerId: 1, clientX: -64, clientY: 192 });
+      move(-64, 290);
+      expect(useConnectorGesture.getState().waypoint).not.toBeNull();
+      expect(editor().interacting).toBe(true);
+      return view;
+    };
+
+    // 1. Switching to View mode cancels drag and ignores subsequent pointerup.
+    let view = startDrag();
+    act(() => editor().setMode("view"));
+    expect(useConnectorGesture.getState().waypoint).toBeNull();
+    expect(editor().interacting).toBe(false);
+    release(-64, 290);
+    expect(connectors()[0].waypoints[0]).toEqual({ x: 2, y: 3 });
+    view.unmount();
+
+    // 2. Switching diagrams cancels drag and never mutates the newly loaded diagram.
+    view = startDrag();
+    act(() =>
+      editor().loadDiagram({
+        ...createDiagram("Other"),
+        nodes: [node("a", 0), node("b", 4)],
+        connectors: [
+          {
+            id: "k0",
+            from: { nodeId: "a" },
+            to: { nodeId: "b" },
+            waypoints: [{ x: 9, y: 9 }],
+            style: "solid",
+            flow: "none",
+          },
+        ],
+      }),
+    );
+    expect(useConnectorGesture.getState().waypoint).toBeNull();
+    expect(editor().interacting).toBe(false);
+    release(-64, 290);
+    expect(connectors()[0].waypoints[0]).toEqual({ x: 9, y: 9 });
+    view.unmount();
+
+    // 3. Unmounting mid-drag cancels drag and cleans up window listeners.
+    view = startDrag();
+    view.unmount();
+    expect(useConnectorGesture.getState().waypoint).toBeNull();
+    expect(editor().interacting).toBe(false);
+    release(-64, 290);
+    expect(connectors()[0].waypoints[0]).toEqual({ x: 2, y: 3 });
+  });
 });
 
 describe("keyboard connector selection", () => {

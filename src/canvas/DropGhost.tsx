@@ -1,11 +1,13 @@
 import type { DragEvent } from "react";
-import { addNode } from "../core/commands";
-import { diagramCommandCtx, diagramFootprintOf } from "../icons/myIcons";
+import { addNode, type CommandCtx } from "../core/commands";
+import { diagramCommandCtx } from "../icons/myIcons";
 import { useEditor } from "../store/editorStore";
 import { FootprintDiamond } from "./FootprintDiamond";
 import { ICON_DRAG_TYPE, useIconDrag } from "./iconDrag";
-import { placeIconAt } from "./placeIcon";
+import { libraryFootprintOf, placeIconAt } from "./placeIcon";
 import { dropTile } from "./placement";
+
+const DROP_GHOST_ICON_ID = "__drop_ghost__";
 
 const local = (e: DragEvent<HTMLElement>) => {
   const rect = e.currentTarget.getBoundingClientRect();
@@ -21,8 +23,8 @@ function track(e: DragEvent<HTMLElement>) {
   e.dataTransfer.dropEffect = "copy";
   const { iconId, hover } = useIconDrag.getState();
   if (iconId) {
-    const { view, history } = useEditor.getState();
-    hover(dropTile(view, local(e), diagramFootprintOf(history.present, iconId)));
+    const { view } = useEditor.getState();
+    hover(dropTile(view, local(e), libraryFootprintOf(iconId)));
   }
 }
 
@@ -44,8 +46,8 @@ export const iconDropHandlers = {
     const iconId = e.dataTransfer.getData(ICON_DRAG_TYPE) || useIconDrag.getState().iconId;
     useIconDrag.getState().end();
     if (iconId) {
-      const { view, history } = useEditor.getState();
-      placeIconAt(iconId, dropTile(view, local(e), diagramFootprintOf(history.present, iconId)));
+      const { view } = useEditor.getState();
+      placeIconAt(iconId, dropTile(view, local(e), libraryFootprintOf(iconId)));
     }
   },
 };
@@ -58,10 +60,13 @@ export function DropGhost() {
   const diagram = useEditor((s) => s.history.present);
   if (!iconId || !tile || mode !== "edit") return null;
 
-  const ctx = diagramCommandCtx(diagram);
-  const size = ctx.footprintOf(iconId);
+  const baseCtx = diagramCommandCtx(diagram);
+  const size = libraryFootprintOf(iconId);
+  const ghostCtx: CommandCtx = {
+    footprintOf: (id) => (id === DROP_GHOST_ICON_ID ? size : baseCtx.footprintOf(id)),
+  };
   // The same refusal rule as the drop itself.
-  const fits = addNode(diagram, ctx, { iconId, tile }) !== null;
+  const fits = addNode(diagram, ghostCtx, { iconId: DROP_GHOST_ICON_ID, tile }) !== null;
   return (
     <FootprintDiamond
       footprint={{ tile, size }}

@@ -140,12 +140,21 @@ export function useZoneTool(isPanHeld: () => boolean) {
       if (editor.mode !== "edit" || editor.tool !== "zone") return;
 
       e.currentTarget.setPointerCapture(e.pointerId);
+      const startDiagramId = editor.history.present.id;
+      const startLoadCount = editor.loadCount;
       const startClient = { x: e.clientX, y: e.clientY };
       const anchor = vertexUnder(e);
       let dragging = false;
 
       const end = (ev: PointerEvent | null) => {
-        const bounds = ev && dragging ? normalizeZoneBounds(anchor, vertexUnder(ev)) : null;
+        const state = useEditor.getState();
+        const canCommit =
+          ev !== null &&
+          dragging &&
+          state.mode === "edit" &&
+          state.history.present.id === startDiagramId &&
+          state.loadCount === startLoadCount;
+        const bounds = canCommit ? normalizeZoneBounds(anchor, vertexUnder(ev)) : null;
         stop.current?.();
         if (!bounds) return;
         let id = "";
@@ -186,6 +195,11 @@ export function useZoneTool(isPanHeld: () => boolean) {
 
 let stopZoneResize: (() => void) | null = null;
 
+/** Cancels any active zone corner resize drag and removes its window listeners. */
+export function cancelZoneResize(): void {
+  stopZoneResize?.();
+}
+
 /**
  * Drags one corner handle of a selected zone to resize it live; commits one `updateItem` undo step
  * on release if bounds changed. Works regardless of active tool once the zone is selected.
@@ -199,13 +213,22 @@ export function startZoneResize(e: ReactPointerEvent<HTMLElement>, zoneId: strin
   e.stopPropagation();
   e.currentTarget.focus();
   e.currentTarget.setPointerCapture(e.pointerId);
+  const startDiagramId = editor.history.present.id;
+  const startLoadCount = editor.loadCount;
   const startClient = { x: e.clientX, y: e.clientY };
   const initial: ZoneBounds = { from: zone.from, to: zone.to };
   let dragging = false;
   let latest: ZoneBounds = initial;
 
   const end = (ev: PointerEvent | null) => {
-    const finalBounds = ev && dragging ? resizeZoneBounds(initial, corner, vertexUnder(ev)) : null;
+    const state = useEditor.getState();
+    const canCommit =
+      ev !== null &&
+      dragging &&
+      state.mode === "edit" &&
+      state.history.present.id === startDiagramId &&
+      state.loadCount === startLoadCount;
+    const finalBounds = canCommit ? resizeZoneBounds(initial, corner, vertexUnder(ev)) : null;
     stopZoneResize?.();
     if (finalBounds && !sameZoneBounds(initial, finalBounds)) {
       useEditor.getState().dispatch((d) => updateItem(d, zoneId, { from: finalBounds.from, to: finalBounds.to }));

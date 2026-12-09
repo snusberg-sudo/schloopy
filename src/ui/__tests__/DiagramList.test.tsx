@@ -1,8 +1,9 @@
 import "fake-indexeddb/auto";
 import { deleteDB } from "idb";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Viewport } from "../../canvas/Viewport";
 import { addNode } from "../../core/commands";
 import { createDiagram } from "../../core/model";
 import {
@@ -183,5 +184,107 @@ describe("DiagramList and StorageBanner", () => {
       expect(editor().history.present.title).toBe("Updated remotely");
       expect(screen.queryByText(TAB_CONFLICT_MESSAGE)).toBeNull();
     });
+  });
+
+  it("isolates shortcuts inside the row Actions menu, traps Tab and blocks Space pan in DeleteConfirmDialog, and restores focus on cancel", async () => {
+    const user = userEvent.setup();
+    let nodeId = "";
+    act(() => {
+      editor().dispatch((d, ctx) => {
+        const added = addNode(d, ctx, { iconId: "hairline/router", tile: { x: 2, y: 2 } })!;
+        nodeId = added.id;
+        return added.diagram;
+      });
+      editor().select([nodeId]);
+    });
+
+    render(
+      <>
+        <Viewport />
+        <Host />
+      </>,
+    );
+    await waitFor(() => expect(usePersistence.getState().ready).toBe(true));
+
+    await user.click(screen.getByTestId("diagrams-button"));
+    const actionsTrigger = screen.getByRole("button", { name: "Actions for Untitled diagram" });
+    await user.click(actionsTrigger);
+    expect(screen.getByRole("menu", { name: "Actions for Untitled diagram" })).toBeTruthy();
+
+    // Shortcuts inside the open row menu must not delete/nudge the selected node or switch tools.
+    await user.keyboard("{ArrowLeft}{ArrowRight}{Delete}{Backspace}c");
+    expect(editor().history.present.nodes).toHaveLength(1);
+    expect(editor().history.present.nodes[0]!.tile).toEqual({ x: 2, y: 2 });
+    expect(editor().tool).toBe("select");
+
+    // Open DeleteConfirmDialog from row menu.
+    await user.click(screen.getByRole("menuitem", { name: "Delete diagram" }));
+    const cancelBtn = screen.getByRole("button", { name: "Cancel" });
+    const confirmBtn = screen.getByRole("button", { name: "Delete diagram" });
+    expect(document.activeElement).toBe(cancelBtn);
+
+    // Shift+Tab from first button wraps to last; Tab from last wraps to first.
+    fireEvent.keyDown(cancelBtn, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(confirmBtn);
+    fireEvent.keyDown(confirmBtn, { key: "Tab" });
+    expect(document.activeElement).toBe(cancelBtn);
+
+    // If focus leaves buttons (e.g. clicking modal heading -> body), Tab pulls focus back into modal.
+    cancelBtn.blur();
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    expect(document.activeElement).toBe(cancelBtn);
+
+    // Space when focus is outside a button must NOT activate canvas pan mode behind the modal.
+    cancelBtn.blur();
+    fireEvent.keyDown(document.body, { key: " ", code: "Space" });
+    expect(screen.getByTestId("canvas").getAttribute("data-cursor")).toBeNull();
+    fireEvent.keyUp(document.body, { key: " ", code: "Space" });
+
+    // Cancel restores focus to the row Actions trigger button.
+    await user.click(cancelBtn);
+    expect(screen.queryByRole("dialog", { name: "Delete diagram?" })).toBeNull();
+    expect(document.activeElement).toBe(actionsTrigger);
+  });
+
+  it("handles mid-session IndexedDB read errors cleanly and clears stuck conflict state", async () => {
+    render(<Host />);
+    await waitFor(() => expect(usePersistence.getState().ready).toBe(true));
+
+    const db = usePersistence.getState().db!;
+    const currentId = editor().history.present.id;
+    const other = createDiagram("Other");
+    await db.putDiagram(other);
+
+    // openDiagram read failure sets storageError without rejecting.
+    vi.spyOn(db, "getDiagram").mockRejectedValueOnce(new Error("read failed"));
+    await usePersistence.getState().openDiagram(other.id);
+    expect(usePersistence.getState().storageError).toBe(true);
+
+    // renameDiagram read failure sets storageError without rejecting.
+    usePersistence.setState({ storageError: false });
+    vi.spyOn(db, "getDiagram").mockRejectedValueOnce(new Error("read failed"));
+    await usePersistence.getState().renameDiagram(other.id, "Renamed");
+    expect(usePersistence.getState().storageError).toBe(true);
+
+    // duplicateDiagram read failure sets storageError without rejecting.
+    usePersistence.setState({ storageError: false });
+    vi.spyOn(db, "getDiagram").mockRejectedValueOnce(new Error("read failed"));
+    await usePersistence.getState().duplicateDiagram(other.id);
+    expect(usePersistence.getState().storageError).toBe(true);
+
+    // reloadConflictedDiagram read failure sets storageError and clears conflict so banner does not stick.
+    usePersistence.setState({ storageError: false, conflict: { id: currentId, updatedAt: Date.now() + 1000 } });
+    vi.spyOn(db, "getDiagram").mockRejectedValueOnce(new Error("read failed"));
+    await usePersistence.getState().reloadConflictedDiagram();
+    expect(usePersistence.getState().storageError).toBe(true);
+    expect(usePersistence.getState().conflict).toBeNull();
+
+    // deleteDiagram fallback loop read failure sets storageError and falls back to fresh diagram without rejecting.
+    usePersistence.setState({ storageError: false });
+    vi.spyOn(db, "getDiagram").mockRejectedValueOnce(new Error("read failed"));
+    await usePersistence.getState().deleteDiagram(currentId);
+    expect(usePersistence.getState().storageError).toBe(true);
+    expect(editor().history.present.id).not.toBe(currentId);
   });
 });

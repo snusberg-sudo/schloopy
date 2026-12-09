@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { useEditor } from "../store/editorStore";
 
 /** Latest live `onRead` caption reported by each mounted figure, keyed by node id. */
 export const useFigureReadouts = create<{
@@ -48,3 +49,13 @@ export const useExportRest = create<{
   exportRest: false,
   setExportRest: (exportRest) => set({ exportRest }),
 }));
+
+useEditor.subscribe((state, prev) => {
+  const diagramChanged =
+    state.history.present.id !== prev.history.present.id || state.loadCount !== prev.loadCount;
+  if (diagramChanged || (prev.mode === "view" && state.mode !== "view")) {
+    if (useNodePopover.getState().nodeId !== null) {
+      useNodePopover.getState().close();
+    }
+  }
+});

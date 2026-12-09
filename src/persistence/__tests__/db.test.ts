@@ -87,6 +87,22 @@ describe("LocalDb", () => {
     expect(db).toBeNull();
   });
 
+  it("returns null when accessing global indexedDB getter throws SecurityError", async () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
+    Object.defineProperty(globalThis, "indexedDB", {
+      configurable: true,
+      get() {
+        throw new DOMException("Access denied", "SecurityError");
+      },
+    });
+    try {
+      const db = await openLocalDb();
+      expect(db).toBeNull();
+    } finally {
+      if (original) Object.defineProperty(globalThis, "indexedDB", original);
+    }
+  });
+
   it("reads and writes schloopy:lastDiagram safely", () => {
     expect(readLastDiagramId()).toBeNull();
     writeLastDiagramId("abc-123");

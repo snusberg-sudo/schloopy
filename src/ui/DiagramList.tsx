@@ -97,6 +97,11 @@ function RenameInput({
   );
 }
 
+const MODAL_FOCUSABLE =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const MODAL_CONTROL =
+  "button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])";
+
 function DeleteConfirmDialog({
   target,
   onCancel,
@@ -106,11 +111,13 @@ function DeleteConfirmDialog({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const onCancelRef = useRef(onCancel);
   onCancelRef.current = onCancel;
 
   useEffect(() => {
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     cancelRef.current?.focus();
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -120,13 +127,54 @@ function DeleteConfirmDialog({
         onCancelRef.current();
         return;
       }
-      // Keep canvas shortcuts from firing while the confirmation modal is open.
-      if (e.key !== "Tab" && e.key !== "Enter" && e.key !== " ") {
-        e.stopPropagation();
+      if (e.key === "Tab" && dialogRef.current) {
+        const focusable = [...dialogRef.current.querySelectorAll<HTMLElement>(MODAL_FOCUSABLE)];
+        if (focusable.length === 0) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        const first = focusable[0]!;
+        const last = focusable[focusable.length - 1]!;
+        const active = document.activeElement as HTMLElement | null;
+        const inside = active !== null && dialogRef.current.contains(active) && focusable.includes(active);
+        if (!inside) {
+          e.preventDefault();
+          e.stopPropagation();
+          (e.shiftKey ? last : first).focus();
+        } else if (e.shiftKey && active === first) {
+          e.preventDefault();
+          e.stopPropagation();
+          last.focus();
+        } else if (!e.shiftKey && active === last) {
+          e.preventDefault();
+          e.stopPropagation();
+          first.focus();
+        }
+        return;
       }
+      if (e.key === " " || e.code === "Space" || e.key === "Enter") {
+        const inControl =
+          e.target instanceof HTMLElement &&
+          dialogRef.current !== null &&
+          dialogRef.current.contains(e.target) &&
+          e.target.matches(MODAL_CONTROL);
+        if (!inControl) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        return;
+      }
+      // Keep canvas shortcuts from firing while the confirmation modal is open.
+      e.stopPropagation();
     };
     window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+      if (previousFocus && previousFocus !== document.body && previousFocus.isConnected) {
+        previousFocus.focus();
+      }
+    };
   }, []);
 
   return (
@@ -137,6 +185,7 @@ function DeleteConfirmDialog({
       }}
     >
       <div
+        ref={dialogRef}
         className="diagram-dialog"
         role="dialog"
         aria-modal="true"
@@ -287,6 +336,11 @@ export function DiagramList() {
   };
 
   const onMenuKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     const items = [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
     if (items.length === 0) return;
     const idx = items.indexOf(document.activeElement as HTMLElement);
@@ -418,6 +472,7 @@ export function DiagramList() {
             onClick={() => {
               const target = { id: openMenu.id, title: openMenu.title };
               setOpenMenu(null);
+              menuTriggerRef.current?.focus();
               setDeleteTarget(target);
             }}
           >

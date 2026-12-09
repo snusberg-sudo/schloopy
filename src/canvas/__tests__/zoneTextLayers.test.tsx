@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDiagram } from "../../core/model";
 import { useEditor } from "../../store/editorStore";
@@ -103,6 +103,60 @@ describe("ZoneLayer and zone tool", () => {
     fireEvent.keyDown(bottom, { key: "ArrowRight" });
     expect(editor().history.present.zones[0]).toMatchObject({ from: { x: 0, y: 0 }, to: { x: 5, y: 3 } });
   });
+
+  it("cancels an in-flight zone corner resize when switching to View mode, switching diagrams, or unmounting", () => {
+    const startResize = () => {
+      editor().loadDiagram({
+        ...createDiagram("D1"),
+        zones: [{ id: "z1", from: { x: 0, y: 0 }, to: { x: 4, y: 3 }, tone: "neutral" }],
+      });
+      editor().setMode("edit");
+      editor().select(["z1"]);
+      const view = render(
+        <Viewport>
+          <ZoneLayer />
+          <TextLayer />
+        </Viewport>,
+      );
+      const bottom = document.querySelector("[data-testid='zone-handle'][data-corner='bottom']") as HTMLElement;
+      fireEvent.pointerDown(bottom, { button: 0, pointerId: 10, ...pt(4, 3) });
+      fireEvent.pointerMove(window, { pointerId: 10, ...pt(6, 5) });
+      expect(useZoneGesture.getState().resize).not.toBeNull();
+      expect(editor().interacting).toBe(true);
+      return view;
+    };
+
+    // 1. Mode switch to View cancels resize and ignores subsequent pointerup.
+    let view = startResize();
+    act(() => editor().setMode("view"));
+    expect(useZoneGesture.getState().resize).toBeNull();
+    expect(editor().interacting).toBe(false);
+    fireEvent.pointerUp(window, { pointerId: 10, ...pt(6, 5) });
+    expect(editor().history.present.zones[0]).toMatchObject({ from: { x: 0, y: 0 }, to: { x: 4, y: 3 } });
+    view.unmount();
+
+    // 2. Diagram switch cancels resize and never mutates the newly loaded diagram.
+    view = startResize();
+    act(() =>
+      editor().loadDiagram({
+        ...createDiagram("D2"),
+        zones: [{ id: "z1", from: { x: 1, y: 1 }, to: { x: 2, y: 2 }, tone: "neutral" }],
+      }),
+    );
+    expect(useZoneGesture.getState().resize).toBeNull();
+    expect(editor().interacting).toBe(false);
+    fireEvent.pointerUp(window, { pointerId: 10, ...pt(6, 5) });
+    expect(editor().history.present.zones[0]).toMatchObject({ from: { x: 1, y: 1 }, to: { x: 2, y: 2 } });
+    view.unmount();
+
+    // 3. Unmounting mid-drag cancels resize and cleans up window listeners.
+    view = startResize();
+    view.unmount();
+    expect(useZoneGesture.getState().resize).toBeNull();
+    expect(editor().interacting).toBe(false);
+    fireEvent.pointerUp(window, { pointerId: 10, ...pt(6, 5) });
+    expect(editor().history.present.zones[0]).toMatchObject({ from: { x: 0, y: 0 }, to: { x: 4, y: 3 } });
+  });
 });
 
 describe("TextLayer and text tool", () => {
@@ -159,5 +213,72 @@ describe("TextLayer and text tool", () => {
     fireEvent.keyDown(input, { key: "Escape" });
     expect(screen.queryByTestId("text-editor")).toBeNull();
     expect(editor().history.present.texts[0]?.text).toBe("Ingress");
+  });
+
+  it("commits typed text and deletes empty labels when programmatically switching to View mode", () => {
+    editor().setTool("text");
+    mount();
+    const canvas = screen.getByTestId("canvas");
+
+    // 1. Typed draft is committed on programmatic setMode("view").
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, ...pt(2.5, 1.5) });
+    fireEvent.pointerUp(window, { pointerId: 1, ...pt(2.5, 1.5) });
+    const input = screen.getByTestId("text-editor") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "  Committed on mode switch  " } });
+
+    act(() => editor().setMode("view"));
+    expect(useTextEdit.getState().editingId).toBeNull();
+    expect(editor().history.present.texts).toHaveLength(1);
+    expect(editor().history.present.texts[0]?.text).toBe("Committed on mode switch");
+
+    // 2. Newly placed empty label is deleted (not orphaned) on programmatic setMode("view").
+    act(() => editor().setMode("edit"));
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 2, ...pt(4.5, 1.5) });
+    fireEvent.pointerUp(window, { pointerId: 2, ...pt(4.5, 1.5) });
+    expect(editor().history.present.texts).toHaveLength(2);
+    expect(screen.getByTestId("text-editor")).toBeTruthy();
+
+    act(() => editor().setMode("view"));
+    expect(useTextEdit.getState().editingId).toBeNull();
+    expect(editor().history.present.texts).toHaveLength(1);
+  });
+
+  it("clears editingId without mutating the newly loaded diagram on diagram switch or conflict reload", () => {
+    editor().loadDiagram({
+      ...createDiagram("D1"),
+      texts: [{ id: "t1", tile: { x: 1, y: 1 }, text: "Original", size: "m" }],
+    });
+    mount();
+
+    fireEvent.doubleClick(document.querySelector("[data-text-id='t1']") as HTMLElement);
+    const input = screen.getByTestId("text-editor") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "Stale draft" } });
+    expect(useTextEdit.getState().editingId).toBe("t1");
+
+    // Switch to another diagram that happens to share text id "t1".
+    act(() =>
+      editor().loadDiagram({
+        ...createDiagram("D2"),
+        texts: [{ id: "t1", tile: { x: 2, y: 2 }, text: "From D2", size: "m" }],
+      }),
+    );
+    expect(useTextEdit.getState().editingId).toBeNull();
+    expect(screen.queryByTestId("text-editor")).toBeNull();
+    expect(editor().history.present.texts[0]?.text).toBe("From D2");
+
+    // Same-id reload (conflict reload) also drops edit cleanly without overwriting reloaded text.
+    fireEvent.doubleClick(document.querySelector("[data-text-id='t1']") as HTMLElement);
+    const input2 = screen.getByTestId("text-editor") as HTMLInputElement;
+    fireEvent.change(input2, { target: { value: "Unsaved conflict draft" } });
+    const sameId = editor().history.present.id;
+    act(() =>
+      editor().loadDiagram({
+        ...createDiagram("D2 reloaded"),
+        id: sameId,
+        texts: [{ id: "t1", tile: { x: 2, y: 2 }, text: "Remote truth", size: "m" }],
+      }),
+    );
+    expect(useTextEdit.getState().editingId).toBeNull();
+    expect(editor().history.present.texts[0]?.text).toBe("Remote truth");
   });
 });

@@ -1,4 +1,4 @@
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { updateItem } from "../core/commands";
 import { worldToScreen } from "../core/geometry";
 import type { Zone } from "../core/model";
@@ -9,6 +9,7 @@ import { hitDiamond } from "./nodePlacement";
 import { ARROW_DELTAS } from "./placement";
 import { useGesture } from "./useCanvasPointer";
 import {
+  cancelZoneResize,
   resizeZoneBounds,
   sameZoneBounds,
   startZoneResize,
@@ -99,11 +100,24 @@ function onCornerKey(e: ReactKeyboardEvent<HTMLButtonElement>, zone: Zone, corne
 export function ZoneMarks() {
   const mode = useEditor((s) => s.mode);
   const selection = useEditor((s) => s.selection);
+  const diagramId = useEditor((s) => s.history.present.id);
+  const loadCount = useEditor((s) => s.loadCount);
   const zones = useEditor((s) => s.history.present.zones);
   const zoom = useEditor((s) => s.view.zoom);
   const preview = useZoneGesture((s) => s.preview);
   const resize = useZoneGesture((s) => s.resize);
   const gesture = useGesture((s) => s.gesture);
+
+  useEffect(() => {
+    if (mode !== "edit") cancelZoneResize();
+  }, [mode]);
+
+  useEffect(() => {
+    cancelZoneResize();
+  }, [diagramId, loadCount]);
+
+  useEffect(() => () => cancelZoneResize(), []);
+
   if (mode !== "edit") return null;
 
   const selectedZone =

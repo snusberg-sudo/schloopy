@@ -185,6 +185,34 @@ describe("Toolbar", () => {
     await user.keyboard("{ArrowUp}");
     expect(document.activeElement).toBe(screen.getByRole("menuitemradio", { name: "Auto" }));
     expect(editor().history.present.nodes[0]!.tile).toEqual({ x: 2, y: 2 });
+
+    // ArrowLeft, ArrowRight, Delete, Backspace, tool keys, and Cmd+A inside open menu do not leak.
+    await user.keyboard("{ArrowLeft}{ArrowRight}{Delete}{Backspace}ctz");
+    expect(editor().history.present.nodes).toHaveLength(1);
+    expect(editor().history.present.nodes[0]!.tile).toEqual({ x: 2, y: 2 });
+    expect(editor().tool).toBe("select");
+
+    // Selecting a Theme option returns focus to the Theme trigger button.
+    const themeTrigger = screen.getByRole("button", { name: "Theme" });
+    await user.click(screen.getByRole("menuitemradio", { name: "Dark" }));
+    expect(editor().history.present.settings.theme).toBe("dark");
+    expect(document.activeElement).toBe(themeTrigger);
+  });
+
+  it("pushes an error toast instead of leaving an unhandled rejection when importDiagram throws", async () => {
+    vi.spyOn(usePersistence.getState(), "importDiagram").mockRejectedValueOnce(new Error("Storage failed"));
+
+    const diag = createDiagram("Broken import");
+    const { container } = render(<Toolbar />);
+    const jsonInput = container.querySelector<HTMLInputElement>('input[accept*=".schloopy.json"]')!;
+    const file = new File([JSON.stringify(diag)], "broken.schloopy.json", { type: "application/json" });
+
+    fireEvent.change(jsonInput, { target: { files: [file] } });
+    await waitFor(() => {
+      const toasts = useToast.getState().toasts;
+      expect(toasts).toHaveLength(1);
+      expect(toasts[0]).toMatchObject({ tone: "error", message: "Storage failed" });
+    });
   });
 
   it("re-runs mergeFileIcons when clicking Add to My icons so a stale toast never overwrites colliding ids", async () => {
