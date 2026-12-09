@@ -7,6 +7,7 @@ import { Viewport } from "./canvas/Viewport";
 import { ZoneLayer } from "./canvas/ZoneLayer";
 import { startPersistence } from "./persistence/persistenceStore";
 import { DiagramList } from "./ui/DiagramList";
+import { ExportDialog } from "./ui/ExportDialog";
 import { Inspector } from "./ui/Inspector";
 import { LibraryPanel } from "./ui/LibraryPanel";
 import { NodePopover } from "./ui/NodePopover";
@@ -40,6 +41,7 @@ export default function App() {
       <Inspector />
       <ZoomControl />
       <NodePopover />
+      <ExportDialog />
       <ToastContainer />
     </div>
   );

@@ -13,6 +13,7 @@ import { mergeFileIcons } from "../icons/myIcons";
 import { diagramToBlob, fileName, readDiagramFile, triggerBlobDownload } from "../persistence/files";
 import { usePersistence } from "../persistence/persistenceStore";
 import { useEditor, type Tool } from "../store/editorStore";
+import { useExportDialog } from "./ExportDialog";
 import { importSvgFromFile } from "./importSvgAction";
 import { useToast } from "./toastStore";
 import "./Toolbar.css";
@@ -24,8 +25,6 @@ const THEME_OPTIONS: { value: ThemeChoice; label: string }[] = [
   { value: "light", label: "Light" },
   { value: "dark", label: "Dark" },
 ];
-
-const DISABLED_FILE_ITEMS = ["Export image"] as const;
 
 function Icon({ children }: { children: ReactNode }) {
   return (
@@ -541,17 +540,17 @@ export function Toolbar() {
             >
               <span>Import SVG</span>
             </button>
-            {DISABLED_FILE_ITEMS.map((item) => (
-              <button
-                key={item}
-                type="button"
-                role="menuitem"
-                className="toolbar__menu-item"
-                disabled
-              >
-                <span>{item}</span>
-              </button>
-            ))}
+            <button
+              type="button"
+              role="menuitem"
+              className="toolbar__menu-item"
+              onClick={() => {
+                setOpenMenu(null);
+                useExportDialog.getState().openDialog();
+              }}
+            >
+              <span>Export image</span>
+            </button>
           </DropdownMenu>
         ) : null}
       </div>

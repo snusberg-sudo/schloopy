@@ -5,7 +5,7 @@ import { addConnector, addNode, addText, addZone } from "../../core/commands";
 import { createDiagram, type Diagram } from "../../core/model";
 import { useEditor } from "../../store/editorStore";
 import { LAST_DIAGRAM_KEY, openLocalDb } from "../db";
-import { diagramToBlob, fileName, readDiagramFile } from "../files";
+import { diagramToBlob, fileName, readDiagramFile, titleSlug } from "../files";
 import { resetPersistenceForTests, startPersistence, usePersistence } from "../persistenceStore";
 
 async function waitForReady(): Promise<void> {
@@ -55,7 +55,14 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-describe("fileName", () => {
+describe("titleSlug and fileName", () => {
+  it("normalizes title into a safe lowercase slug with diagram fallback", () => {
+    expect(titleSlug("My AWS: prod")).toBe("my-aws-prod");
+    expect(titleSlug("  Hello---World!  ")).toBe("hello-world");
+    expect(titleSlug("")).toBe("diagram");
+    expect(titleSlug("!!! :::")).toBe("diagram");
+  });
+
   it("normalizes title into a lowercase slug with .schloopy.json extension", () => {
     expect(fileName("My AWS: prod")).toBe("my-aws-prod.schloopy.json");
     expect(fileName("  Hello---World!  ")).toBe("hello-world.schloopy.json");

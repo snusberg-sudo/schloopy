@@ -3,13 +3,18 @@ import { loadDiagram, type LoadResult } from "../core/schema";
 
 export const BAD_DIAGRAM_FILE_ERROR = "Not a Schloopy diagram file";
 
-/** Normalize a diagram title into a safe `<slug>.schloopy.json` filename. */
-export function fileName(title: string): string {
+/** Normalize a diagram title into a safe lowercase filename slug (falls back to `"diagram"`). */
+export function titleSlug(title: string): string {
   const slug = title
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-  return `${slug || "diagram"}.schloopy.json`;
+  return slug || "diagram";
+}
+
+/** Normalize a diagram title into a safe `<slug>.schloopy.json` filename. */
+export function fileName(title: string): string {
+  return `${titleSlug(title)}.schloopy.json`;
 }
 
 /** Serialize a diagram as pretty-printed JSON. */

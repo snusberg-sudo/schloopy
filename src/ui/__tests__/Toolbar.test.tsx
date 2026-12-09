@@ -7,6 +7,7 @@ import { useEditor } from "../../store/editorStore";
 import * as files from "../../persistence/files";
 import { resetPersistenceForTests, usePersistence } from "../../persistence/persistenceStore";
 import { useToast } from "../toastStore";
+import { useExportDialog } from "../ExportDialog";
 import { Toolbar } from "../Toolbar";
 import { useShortcuts } from "../useShortcuts";
 import { ZoomControl } from "../ZoomControl";
@@ -17,6 +18,7 @@ beforeEach(() => {
   window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener() {}, removeEventListener() {} });
   resetPersistenceForTests();
   useToast.getState().clear();
+  useExportDialog.getState().closeDialog();
   editor().loadDiagram(createDiagram("Untitled diagram"));
   editor().setMode("edit");
   editor().setTool("select");
@@ -24,6 +26,7 @@ beforeEach(() => {
 
 afterEach(() => {
   useToast.getState().clear();
+  useExportDialog.getState().closeDialog();
   vi.restoreAllMocks();
   cleanup();
 });
@@ -115,7 +118,7 @@ describe("Toolbar", () => {
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("opens and closes the File menu with Import SVG enabled and Export image disabled", async () => {
+  it("opens and closes the File menu with Import SVG and Export image enabled", async () => {
     const user = userEvent.setup();
     render(<Toolbar />);
     const trigger = screen.getByRole("button", { name: "File" });
@@ -124,7 +127,7 @@ describe("Toolbar", () => {
     expect((screen.getByRole("menuitem", { name: "Save to file" }) as HTMLButtonElement).disabled).toBe(false);
     expect((screen.getByRole("menuitem", { name: "Open file…" }) as HTMLButtonElement).disabled).toBe(false);
     expect((screen.getByRole("menuitem", { name: "Import SVG" }) as HTMLButtonElement).disabled).toBe(false);
-    expect((screen.getByRole("menuitem", { name: "Export image" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("menuitem", { name: "Export image" }) as HTMLButtonElement).disabled).toBe(false);
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("menu", { name: "File" })).toBeNull();
   });

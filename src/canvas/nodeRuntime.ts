@@ -39,3 +39,12 @@ export const useNodePopover = create<{
   open: (nodeId) => set({ nodeId }),
   close: () => set({ nodeId: null }),
 }));
+
+/** Ephemeral rest state while exporting so playing figures settle without mutating undo history. */
+export const useExportRest = create<{
+  exportRest: boolean;
+  setExportRest(exportRest: boolean): void;
+}>()((set) => ({
+  exportRest: false,
+  setExportRest: (exportRest) => set({ exportRest }),
+}));

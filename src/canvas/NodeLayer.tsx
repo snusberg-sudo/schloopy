@@ -10,7 +10,7 @@ import { useResolvedTheme } from "../ui/useResolvedTheme";
 import { setFiguresHeld } from "./figureClock";
 import { FigurePlaceholder, NodeFigure } from "./NodeFigure";
 import { figureBox, hitDiamond, labelAnchor } from "./nodePlacement";
-import { useFigureReadouts, useIntensityPreview, useNodePopover } from "./nodeRuntime";
+import { useExportRest, useFigureReadouts, useIntensityPreview, useNodePopover } from "./nodeRuntime";
 import { PERF_POLICY } from "./perfPolicy";
 import "./NodeLayer.css";
 
@@ -27,6 +27,7 @@ type NodeViewProps = {
   icon: IconDefinition | undefined;
   theme: "light" | "dark";
   stillAll: boolean;
+  exportRest: boolean;
   interactive: boolean;
   selected: boolean;
   intensityOverride?: number;
@@ -39,6 +40,7 @@ const NodeView = memo(function NodeView({
   icon,
   theme,
   stillAll,
+  exportRest,
   interactive,
   selected,
   intensityOverride,
@@ -83,7 +85,7 @@ const NodeView = memo(function NodeView({
           onRead={onRead}
           options={{
             intensity: intensityOverride ?? node.intensity,
-            play: node.play && !stillAll,
+            play: node.play && !stillAll && !exportRest,
             theme,
             label: node.label || icon.name,
             interactive,
@@ -119,6 +121,7 @@ export function NodeLayer() {
   const nodes = useEditor((s) => s.history.present.nodes);
   const userIcons = useEditor((s) => s.history.present.userIcons);
   const stillAll = useEditor((s) => s.history.present.settings.stillAll);
+  const exportRest = useExportRest((s) => s.exportRest);
   const interactive = useEditor((s) => s.mode === "view");
   const selection = useEditor((s) => s.selection);
   const intensityPreview = useIntensityPreview((s) => s.preview);
@@ -154,6 +157,7 @@ export function NodeLayer() {
           icon={icon}
           theme={theme}
           stillAll={stillAll}
+          exportRest={exportRest}
           interactive={interactive}
           selected={editing && selection.includes(node.id)}
           intensityOverride={intensityPreview?.nodeId === node.id ? intensityPreview.intensity : undefined}
