@@ -203,3 +203,7 @@
   width: 16px;
   height: 16px;
 }
+
+.toolbar__file-input {
+  display: none;
+}

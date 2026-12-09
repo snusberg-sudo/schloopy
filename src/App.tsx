@@ -11,6 +11,7 @@ import { Inspector } from "./ui/Inspector";
 import { LibraryPanel } from "./ui/LibraryPanel";
 import { NodePopover } from "./ui/NodePopover";
 import { StorageBanner } from "./ui/StorageBanner";
+import { ToastContainer } from "./ui/Toast";
 import { Toolbar } from "./ui/Toolbar";
 import { useResolvedTheme } from "./ui/useResolvedTheme";
 import { useShortcuts } from "./ui/useShortcuts";
@@ -39,6 +40,7 @@ export default function App() {
       <Inspector />
       <ZoomControl />
       <NodePopover />
+      <ToastContainer />
     </div>
   );
 }

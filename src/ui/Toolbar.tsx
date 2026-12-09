@@ -2,14 +2,17 @@ import {
   useEffect,
   useRef,
   useState,
+  type ChangeEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
 import { setSettings, setTitle } from "../core/commands";
 import { canRedo, canUndo } from "../core/history";
 import type { Diagram } from "../core/model";
+import { diagramToBlob, fileName, readDiagramFile, triggerBlobDownload } from "../persistence/files";
 import { usePersistence } from "../persistence/persistenceStore";
 import { useEditor, type Tool } from "../store/editorStore";
+import { useToast } from "./toastStore";
 import "./Toolbar.css";
 
 type ThemeChoice = Diagram["settings"]["theme"];
@@ -20,7 +23,7 @@ const THEME_OPTIONS: { value: ThemeChoice; label: string }[] = [
   { value: "dark", label: "Dark" },
 ];
 
-const FILE_PLACEHOLDERS = ["Save to file", "Open file…", "Export image", "Import SVG"] as const;
+const DISABLED_FILE_ITEMS = ["Export image", "Import SVG"] as const;
 
 function Icon({ children }: { children: ReactNode }) {
   return (
@@ -289,6 +292,7 @@ export function Toolbar() {
   const setDrawerOpen = usePersistence((s) => s.setDrawerOpen);
 
   const [openMenu, setOpenMenu] = useState<"theme" | "file" | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const diagram = history.present;
   const editing = mode === "edit";
 
@@ -296,6 +300,45 @@ export function Toolbar() {
     if (!editing && openMenu === "file") setOpenMenu(null);
     if (!editing && drawerOpen) setDrawerOpen(false);
   }, [editing, openMenu, drawerOpen, setDrawerOpen]);
+
+  const handleSaveToFile = () => {
+    setOpenMenu(null);
+    const state = useEditor.getState();
+    const snapshot: Diagram = { ...state.history.present, view: state.view };
+    const name = fileName(snapshot.title);
+    triggerBlobDownload(diagramToBlob(snapshot), name);
+    useToast.getState().push({ tone: "info", message: `Saved to ${name}` });
+  };
+
+  const handleOpenFileClick = () => {
+    setOpenMenu(null);
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const input = e.currentTarget;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+
+    void (async () => {
+      const result = await readDiagramFile(file);
+      if (!result.ok) {
+        useToast.getState().push({ tone: "error", message: result.error });
+        return;
+      }
+      await usePersistence.getState().importDiagram(result.diagram);
+      if (result.warnings.length === 1) {
+        useToast.getState().push({ tone: "warning", message: result.warnings[0]! });
+      } else if (result.warnings.length > 1) {
+        useToast.getState().push({
+          tone: "warning",
+          message: `Opened with ${result.warnings.length} warnings`,
+          details: result.warnings,
+        });
+      }
+    })();
+  };
 
   return (
     <header className="toolbar" role="toolbar" aria-label="Diagram toolbar" data-mode={mode}>
@@ -439,7 +482,23 @@ export function Toolbar() {
             open={openMenu === "file"}
             onOpenChange={(next) => setOpenMenu(next ? "file" : null)}
           >
-            {FILE_PLACEHOLDERS.map((item) => (
+            <button
+              type="button"
+              role="menuitem"
+              className="toolbar__menu-item"
+              onClick={handleSaveToFile}
+            >
+              <span>Save to file</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="toolbar__menu-item"
+              onClick={handleOpenFileClick}
+            >
+              <span>Open file…</span>
+            </button>
+            {DISABLED_FILE_ITEMS.map((item) => (
               <button
                 key={item}
                 type="button"
@@ -453,6 +512,15 @@ export function Toolbar() {
           </DropdownMenu>
         ) : null}
       </div>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".json,.schloopy.json,application/json"
+        className="toolbar__file-input"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={handleFileChange}
+      />
     </header>
   );
 }

@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addNode, setTitle } from "../../core/commands";
 import { createDiagram } from "../../core/model";
 import { useEditor } from "../../store/editorStore";
+import * as files from "../../persistence/files";
+import { resetPersistenceForTests } from "../../persistence/persistenceStore";
+import { useToast } from "../toastStore";
 import { Toolbar } from "../Toolbar";
 import { useShortcuts } from "../useShortcuts";
 import { ZoomControl } from "../ZoomControl";
@@ -12,12 +15,16 @@ const editor = () => useEditor.getState();
 
 beforeEach(() => {
   window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener() {}, removeEventListener() {} });
+  resetPersistenceForTests();
+  useToast.getState().clear();
   editor().loadDiagram(createDiagram("Untitled diagram"));
   editor().setMode("edit");
   editor().setTool("select");
 });
 
 afterEach(() => {
+  useToast.getState().clear();
+  vi.restoreAllMocks();
   cleanup();
 });
 
@@ -108,14 +115,43 @@ describe("Toolbar", () => {
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("opens and closes the File placeholder menu", async () => {
+  it("opens and closes the File menu and keeps Export/Import disabled", async () => {
     const user = userEvent.setup();
     render(<Toolbar />);
     const trigger = screen.getByRole("button", { name: "File" });
     await user.click(trigger);
     expect(screen.getByRole("menu", { name: "File" })).toBeTruthy();
+    expect((screen.getByRole("menuitem", { name: "Save to file" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("menuitem", { name: "Open file…" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("menuitem", { name: "Export image" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("menuitem", { name: "Import SVG" }) as HTMLButtonElement).disabled).toBe(true);
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("menu", { name: "File" })).toBeNull();
+  });
+
+  it("saves the active diagram with current view and shows a confirmation toast", async () => {
+    const user = userEvent.setup();
+    const downloadSpy = vi.spyOn(files, "triggerBlobDownload").mockImplementation(() => {});
+
+    act(() => {
+      editor().dispatch((d) => setTitle(d, "My AWS: prod"));
+      editor().setView({ panX: 12, panY: 34, zoom: 1.5 });
+    });
+
+    render(<Toolbar />);
+    await user.click(screen.getByRole("button", { name: "File" }));
+    await user.click(screen.getByRole("menuitem", { name: "Save to file" }));
+
+    expect(screen.queryByRole("menu", { name: "File" })).toBeNull();
+    expect(downloadSpy).toHaveBeenCalledTimes(1);
+    const [blob, name] = downloadSpy.mock.calls[0]!;
+    expect(name).toBe("my-aws-prod.schloopy.json");
+    const parsed = JSON.parse(await blob.text());
+    expect(parsed.title).toBe("My AWS: prod");
+    expect(parsed.view).toEqual({ panX: 12, panY: 34, zoom: 1.5 });
+
+    expect(useToast.getState().toasts).toHaveLength(1);
+    expect(useToast.getState().toasts[0]?.message).toBe("Saved to my-aws-prod.schloopy.json");
   });
 
   it("navigating an open Theme menu with ArrowDown/ArrowUp does not move a selected canvas node", async () => {

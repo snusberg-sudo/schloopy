@@ -32,6 +32,7 @@ export type PersistenceState = {
   renameDiagram(id: string, title: string): Promise<void>;
   duplicateDiagram(id: string): Promise<void>;
   deleteDiagram(id: string): Promise<void>;
+  importDiagram(diagram: Diagram): Promise<void>;
   reloadConflictedDiagram(): Promise<void>;
   flushAutosave(): Promise<void>;
 };
@@ -267,6 +268,44 @@ export const usePersistence = create<PersistenceState>()((set, get) => ({
       upsertSummary(fresh.id, fresh.title, Date.now());
     }
     loadIntoEditor(fresh);
+  },
+
+  async importDiagram(diagram) {
+    await activeAutosaver?.flush();
+
+    const { db } = get();
+    let existing: DiagramSummary[];
+    if (db) {
+      try {
+        existing = await db.listDiagrams();
+        set({ diagrams: existing });
+      } catch {
+        existing = get().diagrams;
+      }
+    } else {
+      existing = get().diagrams;
+    }
+
+    const existingTitles = new Set(existing.map((item) => item.title));
+    const title = existingTitles.has(diagram.title)
+      ? `${diagram.title} (imported)`
+      : diagram.title;
+
+    const imported: Diagram = {
+      ...structuredClone(diagram),
+      id: newId(),
+      title,
+    };
+
+    if (db) {
+      await persistDiagram(db, imported);
+      writeLastDiagramId(imported.id);
+    } else {
+      memoryDiagrams.set(imported.id, imported);
+      upsertSummary(imported.id, imported.title, Date.now());
+    }
+    set({ conflict: null });
+    loadIntoEditor(imported);
   },
 
   async reloadConflictedDiagram() {
