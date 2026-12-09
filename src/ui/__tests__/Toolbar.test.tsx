@@ -1,11 +1,11 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addNode, setTitle } from "../../core/commands";
-import { createDiagram } from "../../core/model";
+import { createDiagram, type UserIcon } from "../../core/model";
 import { useEditor } from "../../store/editorStore";
 import * as files from "../../persistence/files";
-import { resetPersistenceForTests } from "../../persistence/persistenceStore";
+import { resetPersistenceForTests, usePersistence } from "../../persistence/persistenceStore";
 import { useToast } from "../toastStore";
 import { Toolbar } from "../Toolbar";
 import { useShortcuts } from "../useShortcuts";
@@ -182,6 +182,54 @@ describe("Toolbar", () => {
     await user.keyboard("{ArrowUp}");
     expect(document.activeElement).toBe(screen.getByRole("menuitemradio", { name: "Auto" }));
     expect(editor().history.present.nodes[0]!.tile).toEqual({ x: 2, y: 2 });
+  });
+
+  it("re-runs mergeFileIcons when clicking Add to My icons so a stale toast never overwrites colliding ids", async () => {
+    const iconA: UserIcon = {
+      id: "same-id",
+      name: "From file 1",
+      svgDataUrl: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxyZWN0Lz48L3N2Zz4=",
+      footprint: { w: 2, h: 2 },
+      calibration: { scale: 1, dx: 0, dy: 0 },
+    };
+    const iconB: UserIcon = {
+      id: "same-id",
+      name: "From file 2",
+      svgDataUrl: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxjaXJjbGUvPjwvc3ZnPg==",
+      footprint: { w: 2, h: 2 },
+      calibration: { scale: 1, dx: 0, dy: 0 },
+    };
+
+    const diag1 = { ...createDiagram("File 1"), userIcons: [iconA] };
+    const diag2 = { ...createDiagram("File 2"), userIcons: [iconB] };
+
+    const { container } = render(<Toolbar />);
+    const jsonInput = container.querySelector<HTMLInputElement>('input[accept*=".schloopy.json"]')!;
+
+    // Open File 1 -> pushes Toast 1 (not clicked yet).
+    const file1 = new File([JSON.stringify(diag1)], "file1.schloopy.json", { type: "application/json" });
+    fireEvent.change(jsonInput, { target: { files: [file1] } });
+    await waitFor(() => expect(useToast.getState().toasts).toHaveLength(1));
+
+    // Open File 2 -> pushes Toast 2.
+    const file2 = new File([JSON.stringify(diag2)], "file2.schloopy.json", { type: "application/json" });
+    fireEvent.change(jsonInput, { target: { files: [file2] } });
+    await waitFor(() => expect(useToast.getState().toasts).toHaveLength(2));
+
+    const [toast1, toast2] = useToast.getState().toasts;
+    // Click Toast 2 first -> adds iconB under "same-id".
+    act(() => toast2!.action!.onClick());
+    expect(usePersistence.getState().myIcons).toEqual([iconB]);
+
+    // Now click Toast 1 (stale capture) -> must NOT overwrite iconB; must add iconA under a fresh id.
+    act(() => toast1!.action!.onClick());
+    const mine = usePersistence.getState().myIcons;
+    expect(mine).toHaveLength(2);
+    expect(mine.find((u) => u.id === "same-id")).toEqual(iconB);
+    const remapped = mine.find((u) => u.svgDataUrl === iconA.svgDataUrl);
+    expect(remapped).toBeDefined();
+    expect(remapped!.id).not.toBe("same-id");
+    expect(remapped!.name).toBe("From file 1");
   });
 });
 

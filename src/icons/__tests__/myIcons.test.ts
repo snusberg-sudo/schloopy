@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDiagram, type UserIcon } from "../../core/model";
 import { staticSvgIcon } from "../adapters/staticSvg";
 import {
@@ -108,6 +108,57 @@ describe("staticSvgIcon", () => {
 
     handle.destroy();
     host.remove();
+  });
+
+  it("refuses non-SVG data URLs (e.g. https://, data:image/png) via onError without mounting an <img>", () => {
+    const disallowed = [
+      "https://example.com/tracker.svg",
+      "http://example.com/icon.svg",
+      "data:image/png;base64,iVBORw0KGgo=",
+      "data:text/html,<script>alert(1)</script>",
+      "javascript:alert(1)",
+    ];
+
+    for (const url of disallowed) {
+      const u = makeUserIcon({ id: "bad", name: "Bad", svgDataUrl: url });
+      const def = staticSvgIcon(u);
+      const host = document.createElement("div");
+      const onError = vi.fn();
+
+      const handle = def.mount(host, {
+        intensity: 0.5,
+        play: false,
+        theme: "light",
+        label: "Bad",
+        interactive: false,
+        onError,
+      });
+
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(host.querySelector("img")).toBeNull();
+      expect(() => handle.update({ label: "Changed" })).not.toThrow();
+      expect(() => handle.destroy()).not.toThrow();
+    }
+
+    // Case-insensitive data:image/svg+xml URLs are accepted.
+    const upper = makeUserIcon({
+      id: "upper",
+      name: "Upper",
+      svgDataUrl: "DATA:IMAGE/SVG+XML;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=",
+    });
+    const host = document.createElement("div");
+    const onError = vi.fn();
+    const handle = staticSvgIcon(upper).mount(host, {
+      intensity: 0.5,
+      play: false,
+      theme: "light",
+      label: "Upper",
+      interactive: false,
+      onError,
+    });
+    expect(onError).not.toHaveBeenCalled();
+    expect(host.querySelector("img")).not.toBeNull();
+    handle.destroy();
   });
 });
 

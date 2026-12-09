@@ -354,7 +354,8 @@ export function Toolbar() {
         });
       }
       if (result.diagram.userIcons.length > 0) {
-        const { add } = mergeFileIcons(usePersistence.getState().myIcons, result.diagram.userIcons);
+        const fileIcons = result.diagram.userIcons;
+        const { add } = mergeFileIcons(usePersistence.getState().myIcons, fileIcons);
         if (add.length > 0) {
           const countLabel = add.length === 1 ? "1 custom icon" : `${add.length} custom icons`;
           useToast.getState().push({
@@ -364,7 +365,8 @@ export function Toolbar() {
             action: {
               label: "Add to My icons",
               onClick: () => {
-                void usePersistence.getState().addMyIcons(add);
+                const { add: fresh } = mergeFileIcons(usePersistence.getState().myIcons, fileIcons);
+                void usePersistence.getState().addMyIcons(fresh);
               },
             },
           });

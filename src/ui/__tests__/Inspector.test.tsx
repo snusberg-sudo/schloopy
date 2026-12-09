@@ -293,4 +293,41 @@ describe("Inspector for a user SVG icon node", () => {
     act(() => editor().undo());
     expect(editor().history.present.userIcons[0]!.footprint.h).toBe(2);
   });
+
+  it("does not overwrite a different-content My icon when calibrating a colliding embedded icon", async () => {
+    const user = userEvent.setup();
+    const myOwnIcon: UserIcon = {
+      id: "shared-id",
+      name: "My own",
+      svgDataUrl: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxyZWN0Lz48L3N2Zz4=",
+      footprint: { w: 2, h: 2 },
+      calibration: { scale: 1, dx: 0, dy: 0 },
+    };
+    const embeddedOtherIcon: UserIcon = {
+      id: "shared-id",
+      name: "Imported other",
+      svgDataUrl: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxjaXJjbGUvPjwvc3ZnPg==",
+      footprint: { w: 2, h: 2 },
+      calibration: { scale: 1, dx: 0, dy: 0 },
+    };
+    await usePersistence.getState().addMyIcon(myOwnIcon);
+    seed({
+      nodes: [{ id: "u-node", iconId: "user/shared-id", tile: { x: 0, y: 0 }, intensity: 0.5, play: false }],
+      userIcons: [embeddedOtherIcon],
+    });
+    act(() => editor().select(["u-node"]));
+    render(<Inspector />);
+
+    const scaleInput = screen.getByLabelText("Scale") as HTMLInputElement;
+    await user.clear(scaleInput);
+    await user.type(scaleInput, "1.5{Enter}");
+
+    // Embedded copy in diagram updated.
+    expect(editor().history.present.userIcons[0]?.calibration.scale).toBe(1.5);
+    expect(editor().history.present.userIcons[0]?.svgDataUrl).toBe(embeddedOtherIcon.svgDataUrl);
+
+    // Colliding My icon with different SVG content remains untouched.
+    const stored = usePersistence.getState().myIcons.find((u) => u.id === "shared-id");
+    expect(stored).toEqual(myOwnIcon);
+  });
 });

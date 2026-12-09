@@ -372,7 +372,8 @@ export const usePersistence = create<PersistenceState>()((set, get) => ({
 
   async updateMyIcon(icon) {
     const current = get().myIcons;
-    if (!current.some((u) => u.id === icon.id)) return;
+    const existing = current.find((u) => u.id === icon.id);
+    if (!existing || existing.svgDataUrl !== icon.svgDataUrl) return;
     const next = current.map((u) => (u.id === icon.id ? icon : u));
     set({ myIcons: next });
     syncMyIconsToRegistry(next);
